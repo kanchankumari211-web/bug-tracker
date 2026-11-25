@@ -1,0 +1,82 @@
+/**
+ * Express Server Entry Point
+ * Configures security middleware, parsing, database connection, and API routes.
+ */
+const express = require('express');
+const dotenv = require('dotenv');
+const cors = require('cors');
+const helmet = require('helmet');
+const connectDB = require('./config/db');
+const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
+
+// Route imports
+const healthRoutes = require('./routes/healthRoutes');
+const authRoutes = require('./routes/authRoutes');
+const projectRoutes = require('./routes/projectRoutes');
+
+// Load environment variables from .env file
+dotenv.config();
+
+// Initialize express app
+const app = express();
+
+// Connect to MongoDB Atlas (if MONGO_URI is set)
+if (process.env.MONGO_URI) {
+  connectDB();
+} else {
+  console.warn('[Warning] MONGO_URI not found in environment. Database connection skipped.');
+}
+
+// 1. Security Middlewares
+app.use(helmet()); // Sets secure HTTP headers
+app.use(
+  cors({
+    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    credentials: true,
+  })
+);
+
+// 2. Request Body Parsers
+app.use(express.json()); // Parses application/json
+app.use(express.urlencoded({ extended: true })); // Parses application/x-www-form-urlencoded
+
+// 3. API Routes
+app.use('/api/health', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/projects', projectRoutes);
+
+// Root informational endpoint
+app.get('/', (req, res) => {
+  res.json({
+    name: 'Bug Tracker / Issue Tracker API',
+    status: 'online',
+    version: '1.0.0',
+    endpoints: {
+      health: '/api/health',
+      auth: {
+        register: 'POST /api/auth/register',
+        login: 'POST /api/auth/login',
+        me: 'GET /api/auth/me (Protected)',
+      },
+      projects: {
+        list: 'GET /api/projects (Protected)',
+        create: 'POST /api/projects (Protected)',
+        getById: 'GET /api/projects/:id (Protected)',
+        update: 'PUT /api/projects/:id (Protected, Owner only)',
+        delete: 'DELETE /api/projects/:id (Protected, Owner only)',
+        addMember: 'POST /api/projects/:id/members (Protected, Owner only)',
+        removeMember: 'DELETE /api/projects/:id/members/:memberId (Protected, Owner only)',
+      },
+    },
+  });
+});
+
+// 4. Error Handling Middlewares
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+// 5. Server Listener
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log(`[Server] Running in ${process.env.NODE_ENV || 'development'} mode on http://localhost:${PORT}`);
+});

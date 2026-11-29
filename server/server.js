@@ -13,6 +13,7 @@ const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 const healthRoutes = require('./routes/healthRoutes');
 const authRoutes = require('./routes/authRoutes');
 const projectRoutes = require('./routes/projectRoutes');
+const ticketRoutes = require('./routes/ticketRoutes');
 
 // Load environment variables from .env file
 dotenv.config();
@@ -44,6 +45,7 @@ app.use(express.urlencoded({ extended: true })); // Parses application/x-www-for
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/projects', projectRoutes);
+app.use('/api/tickets', ticketRoutes);
 
 // Root informational endpoint
 app.get('/', (req, res) => {
@@ -66,6 +68,14 @@ app.get('/', (req, res) => {
         delete: 'DELETE /api/projects/:id (Protected, Owner only)',
         addMember: 'POST /api/projects/:id/members (Protected, Owner only)',
         removeMember: 'DELETE /api/projects/:id/members/:memberId (Protected, Owner only)',
+      },
+      tickets: {
+        create: 'POST /api/tickets (Protected, Project members)',
+        listByProject: 'GET /api/tickets/project/:projectId or GET /api/tickets?projectId=...',
+        getById: 'GET /api/tickets/:id (Protected)',
+        update: 'PUT /api/tickets/:id (Protected)',
+        delete: 'DELETE /api/tickets/:id (Protected, Owner or Author)',
+        assign: 'PATCH /api/tickets/:id/assign (Protected, Project members)',
       },
     },
   });

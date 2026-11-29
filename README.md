@@ -82,9 +82,10 @@ bug-tracker/
   - Project schema (title, description, owner, team members).
   - CRUD endpoints for projects + add/remove team members by email.
   - Project listing & creation UI, ProjectContext, and modals.
-- [ ] **Day 4: Ticket Model & Backend APIs**
-  - Ticket schema (title, description, priority, status, assignee, projectId, createdAt).
-  - Ticket CRUD endpoints with filtering, assignment, and permissions.
+- [x] **Day 4: Ticket Model & Backend APIs**
+  - Ticket schema (title, description, priority, status, assignee, projectId, createdBy, createdAt).
+  - Ticket CRUD endpoints with filtering, assignment, and access control.
+  - Project membership authorization and assignee validation.
 - [ ] **Day 5: Frontend – Create & Display Tickets**
   - Ticket creation modal/form (priority, assignee, description).
   - Ticket list and cards per project.

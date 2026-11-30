@@ -86,9 +86,10 @@ bug-tracker/
   - Ticket schema (title, description, priority, status, assignee, projectId, createdBy, createdAt).
   - Ticket CRUD endpoints with filtering, assignment, and access control.
   - Project membership authorization and assignee validation.
-- [ ] **Day 5: Frontend – Create & Display Tickets**
-  - Ticket creation modal/form (priority, assignee, description).
-  - Ticket list and cards per project.
+- [x] **Day 5: Frontend – Create & Display Tickets**
+  - Ticket form/modal with fields (title, description, priority, status, assignee scoped to project).
+  - Ticket list UI per project with priority/status badges, metadata, and search filters.
+  - Skeletons, empty states, and toast notifications.
 - [ ] **Day 6: UI Enhancements & Dashboard Layout**
   - Collapsible Sidebar, project switcher dropdown, breadcrumb navigation.
 - [ ] **Day 7: Buffer & Integration Testing**

@@ -90,8 +90,11 @@ bug-tracker/
   - Ticket form/modal with fields (title, description, priority, status, assignee scoped to project).
   - Ticket list UI per project with priority/status badges, metadata, and search filters.
   - Skeletons, empty states, and toast notifications.
-- [ ] **Day 6: UI Enhancements & Dashboard Layout**
-  - Collapsible Sidebar, project switcher dropdown, breadcrumb navigation.
+- [x] **Day 6: UI Enhancements & Dashboard Layout**
+  - Collapsible sidebar navigation layout with Tailwind (desktop icon collapse + mobile slide-in drawer).
+  - Project selector dropdown in navbar and active workspace indicators.
+  - Dynamic breadcrumbs navigation and fully responsive mobile drawer.
+  - Dedicated pages for Dashboard, Projects, and Tickets.
 - [ ] **Day 7: Buffer & Integration Testing**
   - Verify API endpoints, handle edge cases, and commit milestones.
 - [ ] **Day 8: Kanban Drag-and-Drop**

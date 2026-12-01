@@ -1,9 +1,11 @@
 /**
  * User Mongoose Model
- * Represents system users with credentials, roles, and password hashing hooks.
+ * Represents system users with credentials, roles, password hashing hooks,
+ * and secure reset password token generation.
  */
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 
 const userSchema = new mongoose.Schema(
   {
@@ -39,6 +41,12 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    resetPasswordToken: {
+      type: String,
+    },
+    resetPasswordExpire: {
+      type: Date,
+    },
   },
   {
     timestamps: true, // Automatically manages createdAt and updatedAt
@@ -63,6 +71,26 @@ userSchema.pre('save', async function () {
  */
 userSchema.methods.matchPassword = async function (enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);
+};
+
+/**
+ * Instance Method: Generate and hash password reset token (SHA-256)
+ * Sets expiration to 15 minutes and returns raw unhashed token to be emailed.
+ */
+userSchema.methods.getResetPasswordToken = function () {
+  // Generate random 32-byte hex token
+  const resetToken = crypto.randomBytes(32).toString('hex');
+
+  // Hash token with SHA-256 and store in user document
+  this.resetPasswordToken = crypto
+    .createHash('sha256')
+    .update(resetToken)
+    .digest('hex');
+
+  // Set token expiration to 15 minutes from now
+  this.resetPasswordExpire = Date.now() + 15 * 60 * 1000;
+
+  return resetToken;
 };
 
 module.exports = mongoose.model('User', userSchema);

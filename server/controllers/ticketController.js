@@ -3,10 +3,15 @@
  * Handles ticket CRUD operations, project membership authorization,
  * assignee validation, status transitions, and assignment.
  */
+const mongoose = require('mongoose');
 const Ticket = require('../models/Ticket');
 const Project = require('../models/Project');
-const User = require('../models/User');
 const { VALID_PRIORITIES, VALID_STATUSES } = require('../models/Ticket');
+
+/**
+ * Helper: Escape special regex characters to prevent regex syntax errors / ReDoS
+ */
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Helper: Verify that a user is either the owner or an active team member of the project
@@ -43,6 +48,13 @@ const createTicket = async (req, res, next) => {
       });
     }
 
+    if (!mongoose.isValidObjectId(projectId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid projectId format',
+      });
+    }
+
     // 2. Fetch project and verify caller membership
     const project = await Project.findById(projectId);
     if (!project) {
@@ -74,9 +86,15 @@ const createTicket = async (req, res, next) => {
       });
     }
 
-    // 4. Validate assignee: assignee must be a member or owner of the project
+    // 4. Validate assignee: assignee must be a valid ID and a member or owner of the project
     let validatedAssignee = null;
-    if (assignee) {
+    if (assignee && assignee !== 'unassigned') {
+      if (!mongoose.isValidObjectId(assignee)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid assignee user ID format',
+        });
+      }
       const isAssigneeMember = checkProjectMembership(project, assignee);
       if (!isAssigneeMember) {
         return res.status(400).json({
@@ -129,6 +147,13 @@ const getTicketsByProject = async (req, res, next) => {
       });
     }
 
+    if (!mongoose.isValidObjectId(projectId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid projectId format',
+      });
+    }
+
     const project = await Project.findById(projectId);
     if (!project) {
       return res.status(404).json({
@@ -149,16 +174,38 @@ const getTicketsByProject = async (req, res, next) => {
     const filter = { projectId };
 
     if (req.query.status) {
+      if (!VALID_STATUSES.includes(req.query.status)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid status filter "${req.query.status}". Allowed values: ${VALID_STATUSES.join(', ')}`,
+        });
+      }
       filter.status = req.query.status;
     }
     if (req.query.priority) {
+      if (!VALID_PRIORITIES.includes(req.query.priority)) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid priority filter "${req.query.priority}". Allowed values: ${VALID_PRIORITIES.join(', ')}`,
+        });
+      }
       filter.priority = req.query.priority;
     }
     if (req.query.assignee) {
-      filter.assignee = req.query.assignee;
+      if (req.query.assignee === 'unassigned') {
+        filter.assignee = null;
+      } else if (!mongoose.isValidObjectId(req.query.assignee)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid assignee ID format in filter',
+        });
+      } else {
+        filter.assignee = req.query.assignee;
+      }
     }
-    if (req.query.search) {
-      const regex = new RegExp(req.query.search.trim(), 'i');
+    if (req.query.search && req.query.search.trim()) {
+      // Escape special regex characters so user input like "C++" does not throw SyntaxError
+      const regex = new RegExp(escapeRegex(req.query.search.trim()), 'i');
       filter.$or = [{ title: regex }, { description: regex }];
     }
 
@@ -184,6 +231,13 @@ const getTicketsByProject = async (req, res, next) => {
  */
 const getTicketById = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid ticket ID format',
+      });
+    }
+
     const ticket = await Ticket.findById(req.params.id)
       .populate('assignee', 'name email role avatar')
       .populate('createdBy', 'name email role avatar')
@@ -220,6 +274,13 @@ const getTicketById = async (req, res, next) => {
  */
 const updateTicket = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid ticket ID format',
+      });
+    }
+
     const { title, description, priority, status, assignee } = req.body;
 
     const ticket = await Ticket.findById(req.params.id);
@@ -263,6 +324,12 @@ const updateTicket = async (req, res, next) => {
     // Validate assignee if provided or explicitly unassigning
     if (assignee !== undefined) {
       if (assignee && assignee !== 'unassigned') {
+        if (!mongoose.isValidObjectId(assignee)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid assignee user ID format',
+          });
+        }
         const isMember = checkProjectMembership(project, assignee);
         if (!isMember) {
           return res.status(400).json({
@@ -276,11 +343,18 @@ const updateTicket = async (req, res, next) => {
       }
     }
 
-    if (title && title.trim()) {
+    // Reject empty title when explicitly supplied in update payload
+    if (title !== undefined) {
+      if (!title || !title.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Ticket title cannot be empty',
+        });
+      }
       ticket.title = title.trim();
     }
     if (description !== undefined) {
-      ticket.description = description.trim();
+      ticket.description = String(description).trim();
     }
 
     await ticket.save();
@@ -307,6 +381,13 @@ const updateTicket = async (req, res, next) => {
  */
 const deleteTicket = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid ticket ID format',
+      });
+    }
+
     const ticket = await Ticket.findById(req.params.id);
     if (!ticket) {
       return res.status(404).json({
@@ -352,6 +433,13 @@ const deleteTicket = async (req, res, next) => {
  */
 const assignTicket = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid ticket ID format',
+      });
+    }
+
     const { assigneeId } = req.body;
 
     const ticket = await Ticket.findById(req.params.id);
@@ -374,6 +462,12 @@ const assignTicket = async (req, res, next) => {
     if (!assigneeId || assigneeId === 'unassigned') {
       ticket.assignee = null;
     } else {
+      if (!mongoose.isValidObjectId(assigneeId)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid assigneeId format',
+        });
+      }
       // Validate that assignee is in the project
       const isMember = checkProjectMembership(project, assigneeId);
       if (!isMember) {

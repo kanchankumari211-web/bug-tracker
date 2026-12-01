@@ -2,7 +2,9 @@
  * Project Controller
  * Handles CRUD operations and team member management for projects.
  */
+const mongoose = require('mongoose');
 const Project = require('../models/Project');
+const Ticket = require('../models/Ticket');
 const User = require('../models/User');
 
 /**
@@ -77,6 +79,14 @@ const getProjects = async (req, res, next) => {
  */
 const getProjectById = async (req, res, next) => {
   try {
+    // Reject malformed MongoDB ObjectIds early with a clear 400 error
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
     const project = await Project.findById(req.params.id)
       .populate('owner', 'name email role avatar')
       .populate('teamMembers', 'name email role avatar');
@@ -117,6 +127,13 @@ const getProjectById = async (req, res, next) => {
  */
 const updateProject = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
     const { title, description } = req.body;
     const project = await Project.findById(req.params.id);
 
@@ -135,11 +152,18 @@ const updateProject = async (req, res, next) => {
       });
     }
 
-    if (title && title.trim()) {
+    // Reject explicitly blank title instead of silently ignoring it
+    if (title !== undefined) {
+      if (!title || !title.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Project title cannot be empty',
+        });
+      }
       project.title = title.trim();
     }
     if (description !== undefined) {
-      project.description = description.trim();
+      project.description = String(description).trim();
     }
 
     await project.save();
@@ -165,6 +189,13 @@ const updateProject = async (req, res, next) => {
  */
 const deleteProject = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
     const project = await Project.findById(req.params.id);
 
     if (!project) {
@@ -182,6 +213,8 @@ const deleteProject = async (req, res, next) => {
       });
     }
 
+    // Cascade delete associated tickets so no orphaned tickets remain in Atlas
+    await Ticket.deleteMany({ projectId: req.params.id });
     await Project.findByIdAndDelete(req.params.id);
 
     res.status(200).json({
@@ -200,6 +233,13 @@ const deleteProject = async (req, res, next) => {
  */
 const addTeamMember = async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project ID format',
+      });
+    }
+
     const { email } = req.body;
 
     if (!email || !email.trim()) {
@@ -274,6 +314,13 @@ const removeTeamMember = async (req, res, next) => {
   try {
     const { id: projectId, memberId } = req.params;
 
+    if (!mongoose.isValidObjectId(projectId) || !mongoose.isValidObjectId(memberId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid project or member ID format',
+      });
+    }
+
     const project = await Project.findById(projectId);
 
     if (!project) {
@@ -315,6 +362,12 @@ const removeTeamMember = async (req, res, next) => {
       (mId) => mId.toString() !== memberId
     );
     await project.save();
+
+    // Unassign any project tickets previously assigned to the removed member
+    await Ticket.updateMany(
+      { projectId, assignee: memberId },
+      { $set: { assignee: null } }
+    );
 
     const updatedProject = await Project.findById(project._id)
       .populate('owner', 'name email role avatar')

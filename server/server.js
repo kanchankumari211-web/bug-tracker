@@ -59,6 +59,8 @@ app.get('/', (req, res) => {
         register: 'POST /api/auth/register',
         login: 'POST /api/auth/login',
         me: 'GET /api/auth/me (Protected)',
+        forgotPassword: 'POST /api/auth/forgot-password',
+        resetPassword: 'POST /api/auth/reset-password/:token',
       },
       projects: {
         list: 'GET /api/projects (Protected)',

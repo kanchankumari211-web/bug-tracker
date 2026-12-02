@@ -14,6 +14,7 @@ const healthRoutes = require('./routes/healthRoutes');
 const authRoutes = require('./routes/authRoutes');
 const projectRoutes = require('./routes/projectRoutes');
 const ticketRoutes = require('./routes/ticketRoutes');
+const commentRoutes = require('./routes/commentRoutes');
 
 // Load environment variables from .env file
 dotenv.config();
@@ -46,6 +47,7 @@ app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/tickets', ticketRoutes);
+app.use('/api/comments', commentRoutes);
 
 // Root informational endpoint
 app.get('/', (req, res) => {
@@ -78,6 +80,11 @@ app.get('/', (req, res) => {
         update: 'PUT /api/tickets/:id (Protected)',
         delete: 'DELETE /api/tickets/:id (Protected, Owner or Author)',
         assign: 'PATCH /api/tickets/:id/assign (Protected, Project members)',
+      },
+      comments: {
+        create: 'POST /api/comments (Protected, Project members)',
+        listByTicket: 'GET /api/comments/ticket/:ticketId or GET /api/comments?ticketId=...',
+        delete: 'DELETE /api/comments/:id (Protected, Author or Project Owner)',
       },
     },
   });

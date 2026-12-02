@@ -6,6 +6,7 @@
 const mongoose = require('mongoose');
 const Ticket = require('../models/Ticket');
 const Project = require('../models/Project');
+const Comment = require('../models/Comment');
 const { VALID_PRIORITIES, VALID_STATUSES } = require('../models/Ticket');
 
 /**
@@ -415,6 +416,8 @@ const deleteTicket = async (req, res, next) => {
       });
     }
 
+    // Cascade delete all comments attached to this ticket
+    await Comment.deleteMany({ ticketId: req.params.id });
     await Ticket.findByIdAndDelete(req.params.id);
 
     res.status(200).json({

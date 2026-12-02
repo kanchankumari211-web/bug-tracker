@@ -5,6 +5,7 @@
 const mongoose = require('mongoose');
 const Project = require('../models/Project');
 const Ticket = require('../models/Ticket');
+const Comment = require('../models/Comment');
 const User = require('../models/User');
 
 /**
@@ -213,7 +214,12 @@ const deleteProject = async (req, res, next) => {
       });
     }
 
-    // Cascade delete associated tickets so no orphaned tickets remain in Atlas
+    // Cascade delete associated tickets and their comments so no orphans remain in Atlas
+    const projectTickets = await Ticket.find({ projectId: req.params.id }).select('_id');
+    const ticketIds = projectTickets.map((t) => t._id);
+    if (ticketIds.length > 0) {
+      await Comment.deleteMany({ ticketId: { $in: ticketIds } });
+    }
     await Ticket.deleteMany({ projectId: req.params.id });
     await Project.findByIdAndDelete(req.params.id);
 

@@ -1,32 +1,23 @@
 /**
  * Ticket Controller
- * Handles ticket CRUD operations, project membership authorization,
- * assignee validation, status transitions, and assignment.
+ * Handles ticket CRUD operations, filtering/sorting, field allowlisting,
+ * and assignee validation. Role-based permissions are enforced via middleware/permissions.js.
  */
 const mongoose = require('mongoose');
 const Ticket = require('../models/Ticket');
 const Project = require('../models/Project');
 const Comment = require('../models/Comment');
 const { VALID_PRIORITIES, VALID_STATUSES } = require('../models/Ticket');
+const { isProjectMember } = require('../middleware/permissions');
 
 const VALID_SORT_OPTIONS = ['newest', 'oldest', 'priority'];
 const PRIORITY_WEIGHT = { Critical: 4, High: 3, Medium: 2, Low: 1 };
+const ALLOWED_UPDATE_FIELDS = ['title', 'description', 'priority', 'status', 'assignee'];
 
 /**
  * Helper: Escape special regex characters to prevent regex syntax errors / ReDoS
  */
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/**
- * Helper: Verify that a user is either the owner or an active team member of the project
- */
-const checkProjectMembership = (project, userId) => {
-  if (!project || !userId) return false;
-  const uId = userId.toString();
-  const isOwner = project.owner.toString() === uId;
-  const isMember = project.teamMembers.some((m) => m.toString() === uId);
-  return isOwner || isMember;
-};
 
 /**
  * @desc    Create a new ticket in a project
@@ -38,10 +29,17 @@ const createTicket = async (req, res, next) => {
     const { title, description, priority, status, assignee, projectId } = req.body;
 
     // 1. Validate required fields
-    if (!title || !title.trim()) {
+    if (!title || !String(title).trim()) {
       return res.status(400).json({
         success: false,
         message: 'Ticket title is required',
+      });
+    }
+
+    if (String(title).trim().length > 120) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ticket title cannot exceed 120 characters',
       });
     }
 
@@ -68,7 +66,7 @@ const createTicket = async (req, res, next) => {
       });
     }
 
-    if (!checkProjectMembership(project, req.user._id)) {
+    if (!isProjectMember(project, req.user._id)) {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: You must be a member of this project to create tickets',
@@ -99,8 +97,7 @@ const createTicket = async (req, res, next) => {
           message: 'Invalid assignee user ID format',
         });
       }
-      const isAssigneeMember = checkProjectMembership(project, assignee);
-      if (!isAssigneeMember) {
+      if (!isProjectMember(project, assignee)) {
         return res.status(400).json({
           success: false,
           message: 'Assignee must be an existing team member of this project',
@@ -111,8 +108,8 @@ const createTicket = async (req, res, next) => {
 
     // 5. Create ticket
     const ticket = await Ticket.create({
-      title: title.trim(),
-      description: description ? description.trim() : '',
+      title: String(title).trim(),
+      description: description ? String(description).trim() : '',
       priority: priority || 'Medium',
       status: status || 'To Do',
       assignee: validatedAssignee,
@@ -136,7 +133,7 @@ const createTicket = async (req, res, next) => {
 };
 
 /**
- * @desc    Get all tickets for a project (with optional status/priority/assignee/search filters)
+ * @desc    Get all tickets for a project (with optional status/priority/assignee/search/sort)
  * @route   GET /api/tickets/project/:projectId or GET /api/tickets?projectId=...
  * @access  Private (Project members & owner only)
  */
@@ -167,7 +164,7 @@ const getTicketsByProject = async (req, res, next) => {
     }
 
     // Membership check: only owner or team members can list its tickets
-    if (!checkProjectMembership(project, req.user._id)) {
+    if (!isProjectMember(project, req.user._id)) {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: You must be a member of this project to view its tickets',
@@ -208,13 +205,11 @@ const getTicketsByProject = async (req, res, next) => {
       }
     }
     if (req.query.search && req.query.search.trim()) {
-      // Escape special regex characters so user input like "(" or "C++" cannot crash or abuse the query
       const safePattern = escapeRegex(req.query.search.trim().slice(0, 200));
       const regex = new RegExp(safePattern, 'i');
       filter.$or = [{ title: regex }, { description: regex }];
     }
 
-    // Validate optional sort option (default: newest)
     const sortOption = req.query.sort || 'newest';
     if (!VALID_SORT_OPTIONS.includes(sortOption)) {
       return res.status(400).json({
@@ -230,7 +225,6 @@ const getTicketsByProject = async (req, res, next) => {
       .populate('createdBy', 'name email role avatar')
       .sort(dbSort);
 
-    // Priority sort orders Critical -> High -> Medium -> Low (with newest first tie-breaker)
     if (sortOption === 'priority') {
       tickets = tickets.sort(
         (a, b) =>
@@ -252,36 +246,14 @@ const getTicketsByProject = async (req, res, next) => {
 /**
  * @desc    Get single ticket details by ID
  * @route   GET /api/tickets/:id
- * @access  Private (Project members & owner only)
+ * @access  Private (Enforced by requireTicketPermission('view'))
  */
 const getTicketById = async (req, res, next) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid ticket ID format',
-      });
-    }
-
-    const ticket = await Ticket.findById(req.params.id)
+    const ticket = await Ticket.findById(req.ticket._id)
       .populate('assignee', 'name email role avatar')
       .populate('createdBy', 'name email role avatar')
       .populate('projectId', 'title owner teamMembers');
-
-    if (!ticket) {
-      return res.status(404).json({
-        success: false,
-        message: 'Ticket not found',
-      });
-    }
-
-    // Verify user is a member of the ticket's project
-    if (!checkProjectMembership(ticket.projectId, req.user._id)) {
-      return res.status(403).json({
-        success: false,
-        message: 'Forbidden: You do not have access to this ticket',
-      });
-    }
 
     res.status(200).json({
       success: true,
@@ -293,39 +265,73 @@ const getTicketById = async (req, res, next) => {
 };
 
 /**
- * @desc    Update ticket details (title, description, priority, status, assignee)
+ * @desc    Update ticket details (only allowed fields: title, description, priority, status, assignee)
  * @route   PUT /api/tickets/:id
- * @access  Private (Project members & owner)
+ * @access  Private (Enforced by requireTicketPermission('edit'))
  */
 const updateTicket = async (req, res, next) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
+    const { ticket, project } = req;
+    const body = req.body;
+
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid ticket ID format',
+        message: 'Invalid request body',
       });
     }
 
-    const { title, description, priority, status, assignee } = req.body;
-
-    const ticket = await Ticket.findById(req.params.id);
-    if (!ticket) {
-      return res.status(404).json({
+    const incomingFields = Object.keys(body);
+    if (incomingFields.length === 0) {
+      return res.status(400).json({
         success: false,
-        message: 'Ticket not found',
+        message: 'Please provide at least one valid field to update',
       });
     }
 
-    const project = await Project.findById(ticket.projectId);
-    if (!project || !checkProjectMembership(project, req.user._id)) {
-      return res.status(403).json({
+    // Strict allowlist check: reject unknown or immutable fields (e.g. projectId, createdBy)
+    const unknownFields = incomingFields.filter(
+      (field) => !ALLOWED_UPDATE_FIELDS.includes(field)
+    );
+    if (unknownFields.length > 0) {
+      return res.status(400).json({
         success: false,
-        message: 'Forbidden: You must be a project member to update this ticket',
+        message: `Field(s) not allowed for update: ${unknownFields.join(', ')}. Allowed fields: ${ALLOWED_UPDATE_FIELDS.join(', ')}`,
       });
+    }
+
+    const { title, description, priority, status, assignee } = body;
+
+    // Validate title
+    if (title !== undefined) {
+      if (typeof title !== 'string' || !title.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Ticket title cannot be empty',
+        });
+      }
+      if (title.trim().length > 120) {
+        return res.status(400).json({
+          success: false,
+          message: 'Ticket title cannot exceed 120 characters',
+        });
+      }
+      ticket.title = title.trim();
+    }
+
+    // Validate description
+    if (description !== undefined) {
+      if (typeof description !== 'string') {
+        return res.status(400).json({
+          success: false,
+          message: 'Ticket description must be a string',
+        });
+      }
+      ticket.description = description.trim();
     }
 
     // Validate priority
-    if (priority) {
+    if (priority !== undefined) {
       if (!VALID_PRIORITIES.includes(priority)) {
         return res.status(400).json({
           success: false,
@@ -336,7 +342,7 @@ const updateTicket = async (req, res, next) => {
     }
 
     // Validate status
-    if (status) {
+    if (status !== undefined) {
       if (!VALID_STATUSES.includes(status)) {
         return res.status(400).json({
           success: false,
@@ -346,7 +352,7 @@ const updateTicket = async (req, res, next) => {
       ticket.status = status;
     }
 
-    // Validate assignee if provided or explicitly unassigning
+    // Validate assignee (must be null/unassigned or an active member of the project)
     if (assignee !== undefined) {
       if (assignee && assignee !== 'unassigned') {
         if (!mongoose.isValidObjectId(assignee)) {
@@ -355,8 +361,7 @@ const updateTicket = async (req, res, next) => {
             message: 'Invalid assignee user ID format',
           });
         }
-        const isMember = checkProjectMembership(project, assignee);
-        if (!isMember) {
+        if (!isProjectMember(project, assignee)) {
           return res.status(400).json({
             success: false,
             message: 'Assignee must be a registered member of this project',
@@ -366,20 +371,6 @@ const updateTicket = async (req, res, next) => {
       } else {
         ticket.assignee = null;
       }
-    }
-
-    // Reject empty title when explicitly supplied in update payload
-    if (title !== undefined) {
-      if (!title || !title.trim()) {
-        return res.status(400).json({
-          success: false,
-          message: 'Ticket title cannot be empty',
-        });
-      }
-      ticket.title = title.trim();
-    }
-    if (description !== undefined) {
-      ticket.description = String(description).trim();
     }
 
     await ticket.save();
@@ -400,53 +391,22 @@ const updateTicket = async (req, res, next) => {
 };
 
 /**
- * @desc    Delete a ticket
+ * @desc    Delete a ticket and cascade-delete all its comments
  * @route   DELETE /api/tickets/:id
- * @access  Private (Project owner or ticket creator)
+ * @access  Private (Enforced by requireTicketPermission('delete'))
  */
 const deleteTicket = async (req, res, next) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid ticket ID format',
-      });
-    }
-
-    const ticket = await Ticket.findById(req.params.id);
-    if (!ticket) {
-      return res.status(404).json({
-        success: false,
-        message: 'Ticket not found',
-      });
-    }
-
-    const project = await Project.findById(ticket.projectId);
-    if (!project) {
-      return res.status(404).json({
-        success: false,
-        message: 'Project not found',
-      });
-    }
-
-    const isProjectOwner = project.owner.toString() === req.user._id.toString();
-    const isTicketCreator = ticket.createdBy.toString() === req.user._id.toString();
-
-    // Permission check: only project owner or ticket creator can delete
-    if (!isProjectOwner && !isTicketCreator) {
-      return res.status(403).json({
-        success: false,
-        message: 'Forbidden: Only the project owner or ticket author can delete this ticket',
-      });
-    }
+    const { ticket } = req;
 
     // Cascade delete all comments attached to this ticket
-    await Comment.deleteMany({ ticketId: req.params.id });
-    await Ticket.findByIdAndDelete(req.params.id);
+    await Comment.deleteMany({ ticketId: ticket._id });
+    await Ticket.findByIdAndDelete(ticket._id);
 
     res.status(200).json({
       success: true,
       message: 'Ticket deleted successfully',
+      deletedTicketId: ticket._id,
     });
   } catch (error) {
     next(error);
@@ -456,36 +416,13 @@ const deleteTicket = async (req, res, next) => {
 /**
  * @desc    Assign or unassign a ticket to a project member
  * @route   PATCH /api/tickets/:id/assign
- * @access  Private (Project members & owner)
+ * @access  Private (Enforced by requireTicketPermission('edit'))
  */
 const assignTicket = async (req, res, next) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid ticket ID format',
-      });
-    }
-
+    const { ticket, project } = req;
     const { assigneeId } = req.body;
 
-    const ticket = await Ticket.findById(req.params.id);
-    if (!ticket) {
-      return res.status(404).json({
-        success: false,
-        message: 'Ticket not found',
-      });
-    }
-
-    const project = await Project.findById(ticket.projectId);
-    if (!project || !checkProjectMembership(project, req.user._id)) {
-      return res.status(403).json({
-        success: false,
-        message: 'Forbidden: You must be a project member to assign tickets',
-      });
-    }
-
-    // If assigneeId is null or empty, unassign
     if (!assigneeId || assigneeId === 'unassigned') {
       ticket.assignee = null;
     } else {
@@ -495,9 +432,7 @@ const assignTicket = async (req, res, next) => {
           message: 'Invalid assigneeId format',
         });
       }
-      // Validate that assignee is in the project
-      const isMember = checkProjectMembership(project, assigneeId);
-      if (!isMember) {
+      if (!isProjectMember(project, assigneeId)) {
         return res.status(400).json({
           success: false,
           message: 'Assignee must be a member of this project team',

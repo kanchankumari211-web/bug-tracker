@@ -7,6 +7,7 @@ const Project = require('../models/Project');
 const Ticket = require('../models/Ticket');
 const Comment = require('../models/Comment');
 const User = require('../models/User');
+const { isProjectMember, isProjectOwner } = require('../middleware/permissions');
 
 /**
  * @desc    Create a new project
@@ -100,12 +101,7 @@ const getProjectById = async (req, res, next) => {
     }
 
     // Verify user is either owner or a team member
-    const isOwner = project.owner._id.toString() === req.user._id.toString();
-    const isMember = project.teamMembers.some(
-      (m) => m._id.toString() === req.user._id.toString()
-    );
-
-    if (!isOwner && !isMember) {
+    if (!isProjectMember(project, req.user._id)) {
       return res.status(403).json({
         success: false,
         message: 'Access denied: You are not a member of this project',
@@ -146,7 +142,7 @@ const updateProject = async (req, res, next) => {
     }
 
     // Role check: Only the project owner can update project settings
-    if (project.owner.toString() !== req.user._id.toString()) {
+    if (!isProjectOwner(project, req.user._id)) {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: Only the project owner can edit project settings',
@@ -207,7 +203,7 @@ const deleteProject = async (req, res, next) => {
     }
 
     // Role check: Only owner can delete project
-    if (project.owner.toString() !== req.user._id.toString()) {
+    if (!isProjectOwner(project, req.user._id)) {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: Only the project owner can delete this project',
@@ -265,7 +261,7 @@ const addTeamMember = async (req, res, next) => {
     }
 
     // Role check: Only owner can manage members
-    if (project.owner.toString() !== req.user._id.toString()) {
+    if (!isProjectOwner(project, req.user._id)) {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: Only the project owner can add team members',
@@ -337,7 +333,7 @@ const removeTeamMember = async (req, res, next) => {
     }
 
     // Role check: Only owner can remove members
-    if (project.owner.toString() !== req.user._id.toString()) {
+    if (!isProjectOwner(project, req.user._id)) {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: Only the project owner can remove team members',

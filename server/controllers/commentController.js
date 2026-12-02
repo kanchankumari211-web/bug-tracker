@@ -7,17 +7,7 @@ const mongoose = require('mongoose');
 const Comment = require('../models/Comment');
 const Ticket = require('../models/Ticket');
 const Project = require('../models/Project');
-
-/**
- * Helper: Verify that a user is either the owner or an active team member of the project
- */
-const checkProjectMembership = (project, userId) => {
-  if (!project || !userId) return false;
-  const uId = userId.toString();
-  const isOwner = project.owner.toString() === uId;
-  const isMember = project.teamMembers.some((m) => m.toString() === uId);
-  return isOwner || isMember;
-};
+const { isProjectMember, isProjectOwner } = require('../middleware/permissions');
 
 /**
  * Helper: Collect a comment and all of its nested reply IDs for clean cascade deletion
@@ -86,7 +76,7 @@ const createComment = async (req, res, next) => {
     }
 
     const project = await Project.findById(ticket.projectId);
-    if (!project || !checkProjectMembership(project, req.user._id)) {
+    if (!project || !isProjectMember(project, req.user._id)) {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: Only project members can comment on this ticket',
@@ -176,7 +166,7 @@ const getCommentsByTicket = async (req, res, next) => {
     }
 
     const project = await Project.findById(ticket.projectId);
-    if (!project || !checkProjectMembership(project, req.user._id)) {
+    if (!project || !isProjectMember(project, req.user._id)) {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: Only project members can view comments on this ticket',
@@ -238,11 +228,11 @@ const deleteComment = async (req, res, next) => {
       });
     }
 
-    // Permission check: only the comment author or the project owner may delete
+    // Permission check: must be active project member AND (comment author OR project owner)
     const isCommentAuthor = comment.userId.toString() === req.user._id.toString();
-    const isProjectOwner = project.owner.toString() === req.user._id.toString();
+    const isOwner = isProjectOwner(project, req.user._id);
 
-    if (!isCommentAuthor && !isProjectOwner) {
+    if (!isProjectMember(project, req.user._id) || (!isCommentAuthor && !isOwner)) {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: Only the comment author or project owner can delete this comment',

@@ -1,7 +1,7 @@
 /**
  * Ticket Routes
  * Exposes protected endpoints for ticket creation, retrieval, filtering, updates,
- * deletion, and assignment.
+ * deletion, and assignment with role-based permission middleware.
  */
 const express = require('express');
 const {
@@ -13,27 +13,28 @@ const {
   assignTicket,
 } = require('../controllers/ticketController');
 const { protect } = require('../middleware/authMiddleware');
+const { requireTicketPermission } = require('../middleware/permissions');
 
 const router = express.Router();
 
-// All ticket routes require authentication
+// All ticket routes require JWT authentication
 router.use(protect);
 
-// Standard collection routes
+// Collection routes
 router.route('/')
   .post(createTicket)
   .get(getTicketsByProject); // supports ?projectId=... and filters
 
-// Project-specific direct route
+// Project-scoped listing route
 router.get('/project/:projectId', getTicketsByProject);
 
-// Single ticket operations
+// Single ticket operations protected by reusable role-based permission middleware
 router.route('/:id')
-  .get(getTicketById)
-  .put(updateTicket)
-  .delete(deleteTicket);
+  .get(requireTicketPermission('view'), getTicketById)
+  .put(requireTicketPermission('edit'), updateTicket)
+  .delete(requireTicketPermission('delete'), deleteTicket);
 
 // Direct assignment endpoint
-router.patch('/:id/assign', assignTicket);
+router.patch('/:id/assign', requireTicketPermission('edit'), assignTicket);
 
 module.exports = router;

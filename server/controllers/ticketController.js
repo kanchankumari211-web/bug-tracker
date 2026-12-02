@@ -9,6 +9,9 @@ const Project = require('../models/Project');
 const Comment = require('../models/Comment');
 const { VALID_PRIORITIES, VALID_STATUSES } = require('../models/Ticket');
 
+const VALID_SORT_OPTIONS = ['newest', 'oldest', 'priority'];
+const PRIORITY_WEIGHT = { Critical: 4, High: 3, Medium: 2, Low: 1 };
+
 /**
  * Helper: Escape special regex characters to prevent regex syntax errors / ReDoS
  */
@@ -205,15 +208,36 @@ const getTicketsByProject = async (req, res, next) => {
       }
     }
     if (req.query.search && req.query.search.trim()) {
-      // Escape special regex characters so user input like "C++" does not throw SyntaxError
-      const regex = new RegExp(escapeRegex(req.query.search.trim()), 'i');
+      // Escape special regex characters so user input like "(" or "C++" cannot crash or abuse the query
+      const safePattern = escapeRegex(req.query.search.trim().slice(0, 200));
+      const regex = new RegExp(safePattern, 'i');
       filter.$or = [{ title: regex }, { description: regex }];
     }
 
-    const tickets = await Ticket.find(filter)
+    // Validate optional sort option (default: newest)
+    const sortOption = req.query.sort || 'newest';
+    if (!VALID_SORT_OPTIONS.includes(sortOption)) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid sort option "${sortOption}". Allowed values: ${VALID_SORT_OPTIONS.join(', ')}`,
+      });
+    }
+
+    const dbSort = sortOption === 'oldest' ? { createdAt: 1 } : { createdAt: -1 };
+
+    let tickets = await Ticket.find(filter)
       .populate('assignee', 'name email role avatar')
       .populate('createdBy', 'name email role avatar')
-      .sort({ createdAt: -1 });
+      .sort(dbSort);
+
+    // Priority sort orders Critical -> High -> Medium -> Low (with newest first tie-breaker)
+    if (sortOption === 'priority') {
+      tickets = tickets.sort(
+        (a, b) =>
+          (PRIORITY_WEIGHT[b.priority] || 0) - (PRIORITY_WEIGHT[a.priority] || 0) ||
+          new Date(b.createdAt) - new Date(a.createdAt)
+      );
+    }
 
     res.status(200).json({
       success: true,

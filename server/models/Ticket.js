@@ -57,10 +57,12 @@ const ticketSchema = new mongoose.Schema(
   }
 );
 
-// Compound indexes for performant Kanban and project board queries
+// Compound indexes for performant Kanban, filtering, and sorting queries
 ticketSchema.index({ projectId: 1, status: 1 });
 ticketSchema.index({ projectId: 1, assignee: 1 });
 ticketSchema.index({ projectId: 1, priority: 1 });
+ticketSchema.index({ projectId: 1, createdAt: -1 });
+ticketSchema.index({ title: 'text', description: 'text' });
 
 module.exports = mongoose.model('Ticket', ticketSchema);
 module.exports.VALID_PRIORITIES = VALID_PRIORITIES;

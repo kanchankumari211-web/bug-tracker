@@ -183,8 +183,25 @@ const forgotPassword = async (req, res, next) => {
     const rawResetToken = user.getResetPasswordToken();
     await user.save();
 
-    // Construct reset URL for frontend
-    const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+    // Construct reset URL using configured CLIENT_URL (supports comma-separated origins)
+    const configuredClientUrls = (process.env.CLIENT_URL || '')
+      .split(',')
+      .map((url) => url.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
+
+    const requestOrigin = (req.get('origin') || '').replace(/\/+$/, '');
+    const clientUrl =
+      requestOrigin && configuredClientUrls.includes(requestOrigin)
+        ? requestOrigin
+        : configuredClientUrls[0];
+
+    if (!clientUrl) {
+      return res.status(500).json({
+        success: false,
+        message: 'CLIENT_URL is not configured on the server',
+      });
+    }
+
     const resetUrl = `${clientUrl}/reset-password/${rawResetToken}`;
 
     // Dispatch email (or fallback to server console if SMTP not configured)

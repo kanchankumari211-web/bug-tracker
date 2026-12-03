@@ -29,11 +29,41 @@ if (process.env.MONGO_URI) {
   console.warn('[Warning] MONGO_URI not found in environment. Database connection skipped.');
 }
 
+const isProduction = process.env.NODE_ENV === 'production';
+
+// Trust reverse proxy headers (e.g. Render) so rate limiting uses the real client IP
+if (isProduction) {
+  app.set('trust proxy', 1);
+}
+
 // 1. Security Middlewares
 app.use(helmet()); // Sets secure HTTP headers
+
+// Parse comma-separated CLIENT_URL values for CORS allowlisting
+const allowedOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const isLocalDevOrigin = (origin) =>
+  /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: (origin, callback) => {
+      // Allow requests without an Origin header (health checks, server-to-server, curl)
+      if (!origin) return callback(null, true);
+
+      const normalizedOrigin = origin.replace(/\/+$/, '');
+      if (
+        allowedOrigins.includes(normalizedOrigin) ||
+        (!isProduction && isLocalDevOrigin(normalizedOrigin))
+      ) {
+        return callback(null, true);
+      }
+
+      return callback(new Error(`CORS error: origin ${origin} is not allowed`));
+    },
     credentials: true,
   })
 );
@@ -97,5 +127,5 @@ app.use(errorHandler);
 // 5. Server Listener
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  console.log(`[Server] Running in ${process.env.NODE_ENV || 'development'} mode on http://localhost:${PORT}`);
+  console.log(`[Server] Running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
 });

@@ -90,6 +90,11 @@ const SAMPLE_TICKETS = [
 ];
 
 async function seedTickets() {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('❌ Refusing to run seed script in production mode.');
+    process.exit(1);
+  }
+
   console.log('='.repeat(65));
   console.log('🌱 RUNNING TICKET SEED SCRIPT (DEVELOPMENT SAMPLE DATA)');
   console.log('='.repeat(65));

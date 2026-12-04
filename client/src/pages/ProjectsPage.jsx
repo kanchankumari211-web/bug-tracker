@@ -17,8 +17,6 @@ import {
   Trash2, 
   ExternalLink, 
   Search, 
-  Calendar, 
-  ShieldCheck, 
   Loader2 
 } from 'lucide-react';
 
@@ -30,7 +28,9 @@ export default function ProjectsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
-  const [managingMembersProject, setManagingMembersProject] = useState(null);
+  // Store only the project ID so the modal always reads live updated member data from ProjectContext
+  const [managingMembersProjectId, setManagingMembersProjectId] = useState(null);
+  const managingMembersProject = projects.find((p) => p._id === managingMembersProjectId) || null;
 
   const filteredProjects = projects.filter((p) => {
     const q = searchQuery.toLowerCase();
@@ -58,16 +58,16 @@ export default function ProjectsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 min-w-0 max-w-full">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2">
-            <div className="p-2 bg-blue-100 text-jira-blue rounded-lg">
+        <div className="min-w-0">
+          <div className="flex items-center space-x-2.5">
+            <div className="p-2 bg-blue-100 text-jira-blue rounded-lg shrink-0">
               <FolderKanban size={22} />
             </div>
-            <div>
-              <h1 className="text-xl font-bold text-jira-navy">Project Workspaces</h1>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl font-bold text-jira-navy break-words">Project Workspaces</h1>
               <p className="text-xs text-jira-subtle">
                 Collaborative issue tracking environments you own or participate in
               </p>
@@ -77,7 +77,7 @@ export default function ProjectsPage() {
 
         <button
           onClick={() => setIsCreateOpen(true)}
-          className="flex items-center space-x-2 px-3.5 py-2 bg-jira-blue hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition shrink-0"
+          className="flex items-center justify-center space-x-2 px-3.5 py-2 bg-jira-blue hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition shrink-0 self-start sm:self-auto"
         >
           <Plus size={16} />
           <span>Create Project</span>
@@ -132,13 +132,13 @@ export default function ProjectsPage() {
             return (
               <div
                 key={project._id}
-                className={`bg-white rounded-xl border p-5 shadow-sm transition flex flex-col justify-between hover:shadow-md ${
+                className={`bg-white rounded-xl border p-4 sm:p-5 shadow-sm transition flex flex-col justify-between hover:shadow-md min-w-0 ${
                   isSelected ? 'border-jira-blue ring-1 ring-jira-blue/20' : 'border-jira-border'
                 }`}
               >
-                <div>
+                <div className="min-w-0">
                   <div className="flex items-start justify-between gap-2 mb-2">
-                    <h3 className="text-sm font-bold text-jira-navy line-clamp-1">
+                    <h3 className="text-sm font-bold text-jira-navy line-clamp-1 break-words min-w-0">
                       {project.title}
                     </h3>
                     {isSelected && (
@@ -148,18 +148,18 @@ export default function ProjectsPage() {
                     )}
                   </div>
 
-                  <p className="text-xs text-jira-subtle line-clamp-2 min-h-[32px] mb-4">
+                  <p className="text-xs text-jira-subtle line-clamp-2 min-h-[32px] mb-4 break-words">
                     {project.description || 'No description provided.'}
                   </p>
 
                   <div className="space-y-2 pt-3 border-t border-jira-border/60 text-xs text-jira-subtle">
-                    <div className="flex items-center justify-between">
-                      <span className="font-medium">Owner:</span>
-                      <span className="text-jira-navy font-semibold flex items-center space-x-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium shrink-0">Owner:</span>
+                      <span className="text-jira-navy font-semibold flex items-center space-x-1 min-w-0 truncate">
                         {isOwner ? (
                           <span className="text-jira-blue font-bold">You (Owner)</span>
                         ) : (
-                          <span>{project.owner?.name}</span>
+                          <span className="truncate">{project.owner?.name}</span>
                         )}
                       </span>
                     </div>
@@ -198,7 +198,7 @@ export default function ProjectsPage() {
                   <div className="flex items-center space-x-1">
                     {/* Team Members Button */}
                     <button
-                      onClick={() => setManagingMembersProject(project)}
+                      onClick={() => setManagingMembersProjectId(project._id)}
                       className="p-1.5 rounded-lg text-jira-subtle hover:text-indigo-600 hover:bg-indigo-50 transition"
                       title="Manage Team Members"
                     >
@@ -239,15 +239,17 @@ export default function ProjectsPage() {
       />
 
       <EditProjectModal
+        key={editingProject?._id || 'edit-none'}
         isOpen={!!editingProject}
         project={editingProject}
         onClose={() => setEditingProject(null)}
       />
 
       <ManageMembersModal
+        key={managingMembersProjectId || 'members-none'}
         isOpen={!!managingMembersProject}
         project={managingMembersProject}
-        onClose={() => setManagingMembersProject(null)}
+        onClose={() => setManagingMembersProjectId(null)}
       />
     </div>
   );

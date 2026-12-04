@@ -1,6 +1,6 @@
 /**
  * Top Navbar Component
- * Features mobile hamburger toggle, dynamic breadcrumbs, active project selector,
+ * Features mobile hamburger toggle, responsive breadcrumbs, compact project selector,
  * user profile avatar, and logout action.
  */
 import React, { useState, useRef, useEffect } from 'react';
@@ -8,18 +8,14 @@ import { useAuth } from '../context/AuthContext';
 import { useProjects } from '../context/ProjectContext';
 import Breadcrumbs from './Breadcrumbs';
 import CreateProjectModal from './CreateProjectModal';
-import { 
-  Menu, 
-  FolderKanban, 
-  ChevronDown, 
-  Plus, 
-  LogOut, 
-  User, 
-  Shield, 
-  Check, 
-  ExternalLink 
+import {
+  Menu,
+  FolderKanban,
+  ChevronDown,
+  Plus,
+  LogOut,
+  Check,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 
 export default function Navbar({ onMobileMenuToggle }) {
   const { user, logout } = useAuth();
@@ -48,13 +44,13 @@ export default function Navbar({ onMobileMenuToggle }) {
   }, []);
 
   return (
-    <header className="bg-white border-b border-jira-border px-4 sm:px-6 py-2.5 flex items-center justify-between sticky top-0 z-30 shadow-sm">
+    <header className="bg-white border-b border-jira-border px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 sticky top-0 z-30 shadow-sm w-full max-w-full">
       {/* Left side: Hamburger button (mobile) & Breadcrumbs */}
-      <div className="flex items-center space-x-3">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
         {/* Mobile menu trigger */}
         <button
           onClick={onMobileMenuToggle}
-          className="md:hidden p-1.5 rounded-lg text-jira-subtle hover:text-jira-navy hover:bg-gray-100 transition"
+          className="md:hidden p-1.5 rounded-lg text-jira-subtle hover:text-jira-navy hover:bg-gray-100 transition shrink-0"
           aria-label="Open sidebar menu"
         >
           <Menu size={20} />
@@ -65,16 +61,16 @@ export default function Navbar({ onMobileMenuToggle }) {
       </div>
 
       {/* Right side: Project Selector & User Profile */}
-      <div className="flex items-center space-x-3">
-        {/* Project Selector Dropdown */}
-        <div className="relative" ref={projectDropdownRef}>
+      <div className="flex items-center gap-1.5 sm:gap-3 shrink-0 max-w-full">
+        {/* Project Selector Dropdown (capped width on mobile so hamburger & avatar stay visible) */}
+        <div className="relative min-w-0" ref={projectDropdownRef}>
           <button
             onClick={() => setProjectDropdownOpen(!projectDropdownOpen)}
-            className="flex items-center space-x-2 px-2.5 py-1.5 bg-gray-50 hover:bg-gray-100 border border-jira-border rounded-lg text-xs font-semibold text-jira-navy transition"
+            className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 bg-gray-50 hover:bg-gray-100 border border-jira-border rounded-lg text-xs font-semibold text-jira-navy transition max-w-[40vw] sm:max-w-[200px] min-w-0"
             title="Switch project"
           >
             <FolderKanban size={14} className="text-jira-blue shrink-0" />
-            <span className="max-w-[120px] sm:max-w-[160px] truncate text-left">
+            <span className="truncate text-left min-w-0">
               {selectedProject ? selectedProject.title : 'Select Project'}
             </span>
             <ChevronDown size={13} className="text-jira-subtle shrink-0" />
@@ -82,7 +78,7 @@ export default function Navbar({ onMobileMenuToggle }) {
 
           {/* Project Dropdown Menu */}
           {projectDropdownOpen && (
-            <div className="absolute right-0 mt-1.5 w-64 bg-white rounded-xl shadow-lg border border-jira-border py-1.5 z-50 animate-in fade-in duration-150">
+            <div className="absolute right-0 mt-1.5 w-64 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-lg border border-jira-border py-1.5 z-50 animate-in fade-in duration-150">
               <div className="px-3 py-1.5 border-b border-jira-border/60">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-jira-subtle">
                   Project Workspaces ({projects.length})
@@ -131,10 +127,11 @@ export default function Navbar({ onMobileMenuToggle }) {
         </div>
 
         {/* User Profile Menu */}
-        <div className="relative" ref={userMenuRef}>
+        <div className="relative shrink-0" ref={userMenuRef}>
           <button
             onClick={() => setUserMenuOpen(!userMenuOpen)}
             className="flex items-center space-x-2 p-1 rounded-lg hover:bg-gray-100 transition"
+            aria-label="Open user menu"
           >
             <div className="w-8 h-8 rounded-full bg-blue-100 text-jira-blue font-bold flex items-center justify-center text-xs border border-blue-200 shadow-sm">
               {user?.name ? user.name.slice(0, 2).toUpperCase() : 'US'}
@@ -143,7 +140,7 @@ export default function Navbar({ onMobileMenuToggle }) {
 
           {/* User Popover */}
           {userMenuOpen && (
-            <div className="absolute right-0 mt-1.5 w-56 bg-white rounded-xl shadow-lg border border-jira-border p-2 z-50 animate-in fade-in duration-150">
+            <div className="absolute right-0 mt-1.5 w-56 max-w-[calc(100vw-1.5rem)] bg-white rounded-xl shadow-lg border border-jira-border p-2 z-50 animate-in fade-in duration-150">
               <div className="px-2.5 py-2 border-b border-jira-border/60">
                 <p className="text-xs font-bold text-jira-navy truncate">{user?.name}</p>
                 <p className="text-[11px] text-jira-subtle truncate">{user?.email}</p>

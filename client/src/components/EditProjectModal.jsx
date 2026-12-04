@@ -2,27 +2,24 @@
  * Edit Project Modal
  * Allows project owner to rename or update description.
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useProjects } from '../context/ProjectContext';
 import { X, Edit3, AlertCircle, Loader2 } from 'lucide-react';
 
 export default function EditProjectModal({ isOpen, project, onClose, onSuccess }) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const [title, setTitle] = useState(project?.title || '');
+  const [description, setDescription] = useState(project?.description || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   const { updateProject } = useProjects();
 
-  useEffect(() => {
-    if (project) {
-      setTitle(project.title || '');
-      setDescription(project.description || '');
-      setError('');
-    }
-  }, [project]);
-
   if (!isOpen || !project) return null;
+
+  const handleClose = () => {
+    setError('');
+    onClose();
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -62,7 +59,7 @@ export default function EditProjectModal({ isOpen, project, onClose, onSuccess }
             </div>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="text-jira-subtle hover:text-jira-navy p-1.5 rounded-lg hover:bg-gray-100 transition"
           >
             <X size={18} />
@@ -106,7 +103,7 @@ export default function EditProjectModal({ isOpen, project, onClose, onSuccess }
           <div className="flex items-center justify-end space-x-3 pt-4 border-t border-jira-border">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-4 py-2 text-xs font-semibold text-jira-subtle hover:text-jira-navy hover:bg-gray-100 rounded-lg transition"
             >
               Cancel

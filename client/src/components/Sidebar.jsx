@@ -9,6 +9,7 @@ import { useProjects } from '../context/ProjectContext';
 import { 
   LayoutDashboard, 
   FolderKanban, 
+  Kanban,
   Ticket, 
   ChevronLeft, 
   ChevronRight, 
@@ -31,6 +32,12 @@ export default function Sidebar({
       to: '/dashboard',
       label: 'Dashboard',
       icon: LayoutDashboard,
+    },
+    {
+      to: '/board',
+      label: 'Board',
+      icon: Kanban,
+      requiresProject: true,
     },
     {
       to: '/tickets',

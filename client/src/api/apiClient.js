@@ -1,8 +1,15 @@
 /**
  * API Client
  * Centralized fetch wrapper for making authenticated requests to the backend REST API.
+ * Automatically attaches Bearer tokens and handles expired/invalid session (401) responses.
  */
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+
+const buildApiUrl = (endpoint) => {
+  const base = API_BASE_URL.trim().replace(/\/+$/, '');
+  const path = String(endpoint || '').trim().replace(/^\/+/, '');
+  return path ? `${base}/${path}` : base;
+};
 
 export const apiClient = async (endpoint, options = {}) => {
   const { body, headers = {}, ...customConfig } = options;
@@ -24,20 +31,33 @@ export const apiClient = async (endpoint, options = {}) => {
     config.body = JSON.stringify(body);
   }
 
-  const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+  const normalizedEndpoint = `/${String(endpoint || '').trim().replace(/^\/+/, '')}`;
+  const url = buildApiUrl(normalizedEndpoint);
 
   try {
     const response = await fetch(url, config);
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
+      // If a protected request fails with 401 (expired or invalid token), notify AuthContext to log out
+      const isPublicAuthAttempt =
+        normalizedEndpoint === '/auth/login' || normalizedEndpoint === '/auth/register';
+
+      if (response.status === 401 && !isPublicAuthAttempt) {
+        localStorage.removeItem('bugtracker_token');
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+      }
+
       const errorMessage = data?.message || `Request failed with status ${response.status}`;
       throw new Error(errorMessage);
     }
 
     return data;
   } catch (err) {
-    console.error(`[API Error] ${endpoint}:`, err.message);
+    // Only log unexpected errors cleanly; avoid noisy stack traces on expected auth failures
+    if (import.meta.env.DEV) {
+      console.warn(`[API Error] ${normalizedEndpoint}:`, err.message);
+    }
     throw err;
   }
 };

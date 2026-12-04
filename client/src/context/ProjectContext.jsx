@@ -1,6 +1,6 @@
 /**
  * Project Context & Provider
- * Manages projects list, active selected project, member invitations, and persistence.
+ * Manages projects list, active selected project, member invitations, and persistence across page refresh.
  */
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../api/apiClient';
@@ -12,24 +12,28 @@ export const ProjectProvider = ({ children }) => {
   const { isAuthenticated } = useAuth();
   const [projects, setProjects] = useState([]);
   const [selectedProject, setSelectedProjectState] = useState(null);
-  const [loading, setLoading] = useState(false);
+  // Start in loading=true when authenticated so refresh restores saved project before rendering empty states
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   // Set active project and save selection to localStorage
-  const setSelectedProject = (project) => {
+  const setSelectedProject = useCallback((project) => {
     setSelectedProjectState(project);
     if (project?._id) {
       localStorage.setItem('bugtracker_selected_project_id', project._id);
     } else {
       localStorage.removeItem('bugtracker_selected_project_id');
     }
-  };
+  }, []);
 
   /**
    * Fetch all projects where the user is an owner or member
    */
   const fetchProjects = useCallback(async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -37,7 +41,7 @@ export const ProjectProvider = ({ children }) => {
       const projectList = data.projects || [];
       setProjects(projectList);
 
-      // Restore previously selected project or default to the first project
+      // Restore previously selected project from localStorage or default to the first project
       const savedId = localStorage.getItem('bugtracker_selected_project_id');
       const foundSaved = projectList.find((p) => p._id === savedId);
 
@@ -48,6 +52,7 @@ export const ProjectProvider = ({ children }) => {
         localStorage.setItem('bugtracker_selected_project_id', projectList[0]._id);
       } else {
         setSelectedProjectState(null);
+        localStorage.removeItem('bugtracker_selected_project_id');
       }
     } catch (err) {
       setError(err.message || 'Failed to fetch projects');
@@ -57,8 +62,45 @@ export const ProjectProvider = ({ children }) => {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    fetchProjects();
-  }, [fetchProjects]);
+    if (!isAuthenticated) return;
+    let ignore = false;
+
+    const loadProjects = async () => {
+      try {
+        const data = await apiClient('/projects');
+        if (ignore) return;
+        const projectList = data.projects || [];
+        setProjects(projectList);
+        setError(null);
+
+        const savedId = localStorage.getItem('bugtracker_selected_project_id');
+        const foundSaved = projectList.find((p) => p._id === savedId);
+
+        if (foundSaved) {
+          setSelectedProjectState(foundSaved);
+        } else if (projectList.length > 0) {
+          setSelectedProjectState(projectList[0]);
+          localStorage.setItem('bugtracker_selected_project_id', projectList[0]._id);
+        } else {
+          setSelectedProjectState(null);
+          localStorage.removeItem('bugtracker_selected_project_id');
+        }
+      } catch (err) {
+        if (!ignore) {
+          setError(err.message || 'Failed to fetch projects');
+        }
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadProjects();
+    return () => {
+      ignore = true;
+    };
+  }, [isAuthenticated]);
 
   /**
    * Create a new project
@@ -112,9 +154,9 @@ export const ProjectProvider = ({ children }) => {
     setError(null);
     try {
       await apiClient(`/projects/${id}`, { method: 'DELETE' });
-      setProjects((prev) => prev.filter((p) => p._id !== id));
+      const remaining = projects.filter((p) => p._id !== id);
+      setProjects(remaining);
       if (selectedProject?._id === id) {
-        const remaining = projects.filter((p) => p._id !== id);
         setSelectedProject(remaining.length > 0 ? remaining[0] : null);
       }
     } catch (err) {

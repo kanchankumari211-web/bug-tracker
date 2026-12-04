@@ -27,6 +27,12 @@ export default function ManageMembersModal({ isOpen, project, onClose }) {
 
   if (!isOpen || !project) return null;
 
+  const handleClose = () => {
+    setFeedback({ type: '', message: '' });
+    setInviteEmail('');
+    onClose();
+  };
+
   const isOwner = project.owner?._id === currentUser?._id;
 
   const handleAddMember = async (e) => {
@@ -90,7 +96,7 @@ export default function ManageMembersModal({ isOpen, project, onClose }) {
             </div>
           </div>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="text-jira-subtle hover:text-jira-navy p-1.5 rounded-lg hover:bg-gray-100 transition"
           >
             <X size={18} />
@@ -123,8 +129,8 @@ export default function ManageMembersModal({ isOpen, project, onClose }) {
               <label className="block text-xs font-semibold uppercase tracking-wider text-jira-subtle">
                 Invite Team Member by Email
               </label>
-              <div className="flex space-x-2">
-                <div className="relative flex-1">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1 min-w-0">
                   <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-jira-subtle">
                     <Mail size={15} />
                   </span>
@@ -174,23 +180,23 @@ export default function ManageMembersModal({ isOpen, project, onClose }) {
                 return (
                   <div
                     key={member._id}
-                    className="flex items-center justify-between p-3 bg-white hover:bg-gray-50 transition"
+                    className="flex items-center justify-between gap-2 p-3 bg-white hover:bg-gray-50 transition min-w-0"
                   >
-                    <div className="flex items-center space-x-3">
-                      <div className="w-8 h-8 rounded-full bg-blue-100 text-jira-blue font-bold flex items-center justify-center text-xs border border-blue-200">
+                    <div className="flex items-center space-x-3 min-w-0 flex-1">
+                      <div className="w-8 h-8 rounded-full bg-blue-100 text-jira-blue font-bold flex items-center justify-center text-xs border border-blue-200 shrink-0">
                         {member.name ? member.name.slice(0, 2).toUpperCase() : 'U'}
                       </div>
-                      <div>
-                        <div className="flex items-center space-x-2">
-                          <p className="text-xs font-semibold text-jira-navy">{member.name}</p>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center space-x-2 min-w-0">
+                          <p className="text-xs font-semibold text-jira-navy truncate">{member.name}</p>
                           {isProjectOwner && (
-                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200 shrink-0">
                               <Shield size={10} className="mr-0.5" />
                               Owner
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-jira-subtle">{member.email}</p>
+                        <p className="text-[11px] text-jira-subtle truncate">{member.email}</p>
                       </div>
                     </div>
 
@@ -214,7 +220,7 @@ export default function ManageMembersModal({ isOpen, project, onClose }) {
         {/* Footer */}
         <div className="flex justify-end p-4 border-t border-jira-border bg-gray-50/50">
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="px-4 py-1.5 bg-gray-200 hover:bg-gray-300 text-jira-navy text-xs font-semibold rounded-lg transition"
           >
             Close

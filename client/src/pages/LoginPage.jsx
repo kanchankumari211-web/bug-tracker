@@ -1,6 +1,7 @@
 /**
  * Login Page
- * Provides authentication form with email and password, validation, and error states.
+ * Provides authentication form with email and password, validation,
+ * error states, and "Forgot password?" access.
  */
 import React, { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
@@ -85,6 +86,13 @@ export default function LoginPage() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-jira-subtle">
                 Password
               </label>
+              {/* Forgot password link */}
+              <Link
+                to="/forgot-password"
+                className="text-xs font-semibold text-jira-blue hover:underline"
+              >
+                Forgot password?
+              </Link>
             </div>
             <div className="relative">
               <span className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-jira-subtle">

@@ -1,8 +1,9 @@
 /**
  * Authentication Context & Provider
- * Manages user state, login, registration, logout, and token persistence.
+ * Manages user state, login, registration, logout, token persistence,
+ * and automatic redirect-to-login when tokens expire or become invalid.
  */
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../api/apiClient';
 
 const AuthContext = createContext(null);
@@ -13,7 +14,28 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Check and restore active user session on initial load
+  /**
+   * Log out current user & clear stored auth and workspace selection
+   */
+  const logout = useCallback(() => {
+    localStorage.removeItem('bugtracker_token');
+    localStorage.removeItem('bugtracker_selected_project_id');
+    setToken(null);
+    setUser(null);
+    setError(null);
+  }, []);
+
+  // Listen for 401 unauthorized events dispatched by apiClient when a token expires mid-session
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      logout();
+    };
+
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
+  }, [logout]);
+
+  // Check and restore active user session on initial load / page refresh
   useEffect(() => {
     const loadCurrentUser = async () => {
       const savedToken = localStorage.getItem('bugtracker_token');
@@ -40,7 +62,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     loadCurrentUser();
-  }, []);
+  }, [logout]);
 
   /**
    * Register a new user
@@ -84,16 +106,6 @@ export const AuthProvider = ({ children }) => {
       setError(err.message);
       throw err;
     }
-  };
-
-  /**
-   * Log out current user & clear storage
-   */
-  const logout = () => {
-    localStorage.removeItem('bugtracker_token');
-    setToken(null);
-    setUser(null);
-    setError(null);
   };
 
   const value = {

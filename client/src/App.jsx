@@ -10,9 +10,12 @@ import ProtectedRoute from './components/ProtectedRoute';
 import DashboardLayout from './layouts/DashboardLayout';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import DashboardPage from './pages/DashboardPage';
 import ProjectsPage from './pages/ProjectsPage';
 import TicketsPage from './pages/TicketsPage';
+import BoardPage from './pages/BoardPage';
 
 // Public Route Guard: If user is already authenticated, redirect them away from login/register to dashboard
 const PublicOnlyRoute = ({ children }) => {
@@ -37,7 +40,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          {/* Public Routes */}
+          {/* Public Auth Routes */}
           <Route
             path="/login"
             element={
@@ -54,11 +57,28 @@ export default function App() {
               </PublicOnlyRoute>
             }
           />
+          <Route
+            path="/forgot-password"
+            element={
+              <PublicOnlyRoute>
+                <ForgotPasswordPage />
+              </PublicOnlyRoute>
+            }
+          />
+          <Route
+            path="/reset-password/:token"
+            element={
+              <PublicOnlyRoute>
+                <ResetPasswordPage />
+              </PublicOnlyRoute>
+            }
+          />
 
           {/* Protected Routes inside DashboardLayout */}
           <Route element={<ProtectedRoute />}>
             <Route element={<AuthenticatedAppLayout />}>
               <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/board" element={<BoardPage />} />
               <Route path="/projects" element={<ProjectsPage />} />
               <Route path="/tickets" element={<TicketsPage />} />
             </Route>

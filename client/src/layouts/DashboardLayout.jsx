@@ -1,6 +1,7 @@
 /**
  * Dashboard Shell Layout
  * Coordinates the responsive collapsible sidebar, top navbar, and content viewport.
+ * Ensures flex children stay constrained with min-w-0 and overflow-x-hidden safety net.
  */
 import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
@@ -14,7 +15,7 @@ export default function DashboardLayout() {
   const [createProjectModalOpen, setCreateProjectModalOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-jira-bg text-jira-navy flex">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-jira-bg text-jira-navy flex">
       {/* Sidebar Component (Desktop + Mobile Drawer) */}
       <Sidebar
         isCollapsed={sidebarCollapsed}
@@ -25,15 +26,15 @@ export default function DashboardLayout() {
       />
 
       {/* Right Column: Navbar + Main Scrollable Content */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+      <div className="flex-1 flex flex-col min-w-0 max-w-full min-h-screen">
         <Navbar onMobileMenuToggle={() => setMobileDrawerOpen(true)} />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-7xl w-full min-w-0 mx-auto">
           <Outlet />
         </main>
 
-        <footer className="bg-white border-t border-jira-border py-3 px-6 text-center text-xs text-jira-subtle">
-          Bug Tracker MERN App • Day 6 UI Enhancements Active
+        <footer className="bg-white border-t border-jira-border py-3 px-4 sm:px-6 text-center text-xs text-jira-subtle">
+          BugTracker • Built with MERN
         </footer>
       </div>
 

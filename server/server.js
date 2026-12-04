@@ -36,37 +36,44 @@ if (isProduction) {
   app.set('trust proxy', 1);
 }
 
-// 1. Security Middlewares
-app.use(helmet()); // Sets secure HTTP headers
-
-// Parse comma-separated CLIENT_URL values for CORS allowlisting
+// Parse comma-separated CLIENT_URL values, trimming whitespace and trailing slashes
 const allowedOrigins = (process.env.CLIENT_URL || '')
   .split(',')
   .map((origin) => origin.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+  .filter((origin) => Boolean(origin) && origin !== '*');
 
 const isLocalDevOrigin = (origin) =>
   /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow requests without an Origin header (health checks, server-to-server, curl)
+    if (!origin) return callback(null, true);
+
+    const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+    if (
+      allowedOrigins.includes(normalizedOrigin) ||
+      (!isProduction && isLocalDevOrigin(normalizedOrigin))
+    ) {
+      return callback(null, true);
+    }
+
+    return callback(new Error(`CORS error: origin ${origin} is not allowed`));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Authorization', 'Content-Type'],
+  optionsSuccessStatus: 204,
+};
+
+// 1. Security & CORS Middlewares (CORS + preflight before security headers and routes)
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow requests without an Origin header (health checks, server-to-server, curl)
-      if (!origin) return callback(null, true);
-
-      const normalizedOrigin = origin.replace(/\/+$/, '');
-      if (
-        allowedOrigins.includes(normalizedOrigin) ||
-        (!isProduction && isLocalDevOrigin(normalizedOrigin))
-      ) {
-        return callback(null, true);
-      }
-
-      return callback(new Error(`CORS error: origin ${origin} is not allowed`));
-    },
-    credentials: true,
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
   })
-);
+); // Sets secure HTTP headers without blocking cross-origin API reads
 
 // 2. Request Body Parsers
 app.use(express.json()); // Parses application/json

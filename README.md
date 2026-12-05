@@ -103,7 +103,8 @@ bug-tracker/
 
 | View | Preview |
 |---|---|
-| **Dashboard & Workspace Overview** | ![Dashboard](./screenshots/dashboard.png) |
+| **Dashboard & Workspace Overview** | ![<img width="1347" height="691" alt="dashboard png" src="https://github.com/user-attachments/assets/829ab78f-6fab-4819-a1d4-00201b5dbd9b" />
+) |
 | **Kanban Drag-and-Drop Board** | ![Kanban Board](./screenshots/kanban-board.png) |
 | **Ticket Details & Threaded Comments** | ![Ticket Details](./screenshots/ticket-details.png) |
 | **Projects Directory** | ![Projects](./screenshots/projects.png) |
@@ -113,7 +114,8 @@ bug-tracker/
 
 ## Local Setup Instructions
 
-### Prerequisites
+### Prerequisites![Uploading dashboard.png.png…]()
+
 - **Node.js** v18 or higher
 - **npm** v9 or higher
 - **MongoDB Atlas** cluster (or a local MongoDB instance)

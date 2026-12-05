@@ -8,57 +8,80 @@ import { useProjects } from '../context/ProjectContext';
 import TicketList from '../components/TicketList';
 import ManageMembersModal from '../components/ManageMembersModal';
 import CreateProjectModal from '../components/CreateProjectModal';
+import LoadingSkeleton from '../components/LoadingSkeleton';
+import ErrorState from '../components/ErrorState';
+import EmptyState from '../components/EmptyState';
 import { 
   FolderKanban, 
   Users, 
-  Plus,
-  Loader2
+  Plus 
 } from 'lucide-react';
 
 export default function TicketsPage() {
-  const { projects, selectedProject, loading: projectsLoading } = useProjects();
+  const {
+    projects,
+    selectedProject,
+    loading: projectsLoading,
+    error: projectsError,
+    fetchProjects,
+  } = useProjects();
   const [isMembersOpen, setIsMembersOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   // Prevent flashing "No Project Selected" on page refresh while restoring selectedProject
   if (projectsLoading && !selectedProject) {
+    return <LoadingSkeleton variant="tickets" message="Loading project backlog..." />;
+  }
+
+  if (projectsError && !selectedProject) {
     return (
-      <div className="bg-white rounded-xl p-12 border border-jira-border shadow-sm text-center">
-        <Loader2 className="w-8 h-8 text-jira-blue animate-spin mx-auto mb-3" />
-        <p className="text-xs font-medium text-jira-subtle">Loading project backlog...</p>
-      </div>
+      <ErrorState
+        title="Could not load projects"
+        message={projectsError}
+        onRetry={fetchProjects}
+        retrying={projectsLoading}
+      />
     );
   }
 
   if (!selectedProject) {
     return (
-      <div className="bg-white rounded-xl p-6 sm:p-12 border border-jira-border shadow-sm text-center min-w-0">
-        <FolderKanban className="w-14 h-14 text-jira-subtle mx-auto mb-3 opacity-40" />
-        <h3 className="text-lg font-bold text-jira-navy mb-1.5">No Project Selected</h3>
-        <p className="text-xs text-jira-subtle max-w-md mx-auto mb-5 leading-relaxed">
-          Please select a project to view its issue backlog and tickets, or create a new project workspace.
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <button
-            onClick={() => setIsCreateOpen(true)}
-            className="inline-flex items-center space-x-1.5 px-4 py-2 bg-jira-blue text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition"
-          >
-            <Plus size={14} />
-            <span>Create Project</span>
-          </button>
-          <Link
-            to="/projects"
-            className="inline-flex items-center space-x-1.5 px-4 py-2 border border-jira-border text-jira-navy text-xs font-semibold rounded-lg hover:bg-gray-50 transition"
-          >
-            <span>View All Projects ({projects.length})</span>
-          </Link>
-        </div>
+      <>
+        <EmptyState
+          icon={FolderKanban}
+          title={projects.length === 0 ? 'No projects yet' : 'No Project Selected'}
+          description={
+            projects.length === 0
+              ? 'Create your first project workspace to start tracking bugs and backlog items.'
+              : 'Please select a project to view its issue backlog and tickets, or create a new project workspace.'
+          }
+          action={
+            <button
+              type="button"
+              onClick={() => setIsCreateOpen(true)}
+              className="inline-flex items-center space-x-1.5 px-4 py-2 bg-jira-blue text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition"
+            >
+              <Plus size={14} />
+              <span>Create Project</span>
+            </button>
+          }
+          secondaryAction={
+            projects.length > 0 ? (
+              <Link
+                to="/projects"
+                className="inline-flex items-center space-x-1.5 px-4 py-2 border border-jira-border text-jira-navy text-xs font-semibold rounded-lg hover:bg-gray-50 transition"
+              >
+                <span>View All Projects ({projects.length})</span>
+              </Link>
+            ) : null
+          }
+        />
 
         <CreateProjectModal
           isOpen={isCreateOpen}
           onClose={() => setIsCreateOpen(false)}
         />
-      </div>
+      </>
     );
   }
 

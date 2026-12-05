@@ -1,6 +1,6 @@
 /**
- * Confirm Delete Ticket Modal
- * Reusable confirmation popup showing the ticket title before permanent deletion.
+ * Confirm Delete Modal
+ * Reusable confirmation popup showing the target item title before permanent deletion.
  */
 import React from 'react';
 import { AlertTriangle, Loader2, X, Trash2 } from 'lucide-react';
@@ -8,11 +8,16 @@ import { AlertTriangle, Loader2, X, Trash2 } from 'lucide-react';
 export default function ConfirmDeleteModal({
   isOpen,
   ticket,
+  itemName,
+  title = 'Confirm Ticket Deletion',
+  promptText = 'Delete this ticket? This cannot be undone.',
+  warningText = 'All comments and threaded replies on this ticket will also be permanently deleted.',
   isDeleting,
   onCancel,
   onConfirm,
 }) {
-  if (!isOpen || !ticket) return null;
+  const displayName = itemName || ticket?.title;
+  if (!isOpen || !displayName) return null;
 
   return (
     <div
@@ -26,10 +31,10 @@ export default function ConfirmDeleteModal({
         <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-jira-border bg-rose-50/70 shrink-0">
           <div className="flex items-center space-x-2.5 min-w-0">
             <div className="p-2 bg-rose-100 text-rose-600 rounded-lg shrink-0">
-              <AlertTriangle size={18} />
+              <AlertTriangle size={18} aria-hidden="true" />
             </div>
             <h3 id="confirm-delete-title" className="text-sm sm:text-base font-bold text-jira-navy truncate">
-              Confirm Ticket Deletion
+              {title}
             </h3>
           </div>
           <button
@@ -46,14 +51,16 @@ export default function ConfirmDeleteModal({
         {/* Body */}
         <div className="p-4 sm:p-5 space-y-3 overflow-y-auto min-w-0">
           <p className="text-xs sm:text-sm font-semibold text-jira-navy">
-            Delete this ticket? This cannot be undone.
+            {promptText}
           </p>
           <div className="p-3 rounded-lg bg-gray-50 border border-jira-border text-xs text-jira-navy font-medium break-words">
-            {ticket.title}
+            {displayName}
           </div>
-          <p className="text-[11px] text-jira-subtle">
-            All comments and threaded replies on this ticket will also be permanently deleted.
-          </p>
+          {warningText && (
+            <p className="text-[11px] text-jira-subtle">
+              {warningText}
+            </p>
+          )}
         </div>
 
         {/* Footer Actions (tap-friendly on mobile) */}

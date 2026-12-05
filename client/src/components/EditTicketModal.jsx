@@ -5,6 +5,7 @@
  */
 import React, { useState } from 'react';
 import { apiClient } from '../api/apiClient';
+import { useToast } from '../context/ToastContext';
 import {
   X,
   Edit3,
@@ -25,6 +26,7 @@ export default function EditTicketModal({ isOpen, ticket, project, onClose, onTi
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const { showToast } = useToast();
 
   if (!isOpen || !ticket || !project) return null;
 
@@ -84,7 +86,9 @@ export default function EditTicketModal({ isOpen, ticket, project, onClose, onTi
         onClose();
       }
     } catch (err) {
-      setError(err.message || 'Failed to update ticket');
+      const msg = err.message || 'Failed to update ticket';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setIsSubmitting(false);
     }

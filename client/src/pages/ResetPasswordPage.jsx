@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/apiClient';
+import { useToast } from '../context/ToastContext';
 import { 
   LayoutDashboard, 
   Lock, 
@@ -17,6 +18,7 @@ import {
 export default function ResetPasswordPage() {
   const { token } = useParams();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -29,17 +31,23 @@ export default function ResetPasswordPage() {
     setError('');
 
     if (!password) {
-      setError('Please provide a new password');
+      const msg = 'Please provide a new password';
+      setError(msg);
+      showToast(msg, 'error');
       return;
     }
 
     if (password.length < 6) {
-      setError('Password must be at least 6 characters long');
+      const msg = 'Password must be at least 6 characters long';
+      setError(msg);
+      showToast(msg, 'error');
       return;
     }
 
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      const msg = 'Passwords do not match';
+      setError(msg);
+      showToast(msg, 'error');
       return;
     }
 
@@ -52,12 +60,15 @@ export default function ResetPasswordPage() {
 
       if (data.success) {
         setSuccess(true);
+        showToast('Password reset successfully!', 'success');
         setTimeout(() => {
           navigate('/login', { replace: true });
         }, 3000);
       }
     } catch (err) {
-      setError(err.message || 'Invalid or expired password reset token');
+      const msg = err.message || 'Invalid or expired password reset token';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -75,7 +86,7 @@ export default function ResetPasswordPage() {
       </div>
 
       {/* Card Form */}
-      <div className="w-full max-w-md bg-white rounded-xl shadow-sm border border-jira-border p-8">
+      <div className="w-full max-w-md bg-white rounded-xl shadow-sm border border-jira-border p-5 sm:p-8">
         {error && (
           <div className="mb-5 flex items-start space-x-2.5 p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
             <AlertCircle size={18} className="shrink-0 mt-0.5" />

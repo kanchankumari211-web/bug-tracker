@@ -8,29 +8,41 @@ import { useProjects } from '../context/ProjectContext';
 import CreateProjectModal from '../components/CreateProjectModal';
 import ManageMembersModal from '../components/ManageMembersModal';
 import TicketList from '../components/TicketList';
+import LoadingSkeleton from '../components/LoadingSkeleton';
+import ErrorState from '../components/ErrorState';
+import EmptyState from '../components/EmptyState';
 import { 
   FolderKanban, 
   Users, 
   Plus, 
   UserPlus, 
-  ArrowRight,
-  Loader2
+  ArrowRight 
 } from 'lucide-react';
 
 export default function DashboardPage() {
-  const { projects, selectedProject, loading: projectsLoading } = useProjects();
+  const {
+    projects,
+    selectedProject,
+    loading: projectsLoading,
+    error: projectsError,
+    fetchProjects,
+  } = useProjects();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
 
   return (
     <div className="space-y-6 min-w-0 max-w-full">
-      {/* Show loading state while restoring selected project on page refresh */}
+      {/* Show loading skeleton while restoring selected project on page refresh */}
       {projectsLoading && !selectedProject ? (
-        <div className="bg-white rounded-xl p-12 border border-jira-border shadow-sm text-center">
-          <Loader2 className="w-8 h-8 text-jira-blue animate-spin mx-auto mb-3" />
-          <p className="text-xs font-medium text-jira-subtle">Loading workspace...</p>
-        </div>
+        <LoadingSkeleton variant="dashboard" message="Loading workspace..." />
+      ) : projectsError && !selectedProject ? (
+        <ErrorState
+          title="Could not load workspace"
+          message={projectsError}
+          onRetry={fetchProjects}
+          retrying={projectsLoading}
+        />
       ) : selectedProject ? (
         <>
           <div className="bg-white rounded-xl p-4 sm:p-6 border border-jira-border shadow-sm min-w-0">
@@ -103,28 +115,35 @@ export default function DashboardPage() {
         </>
       ) : (
         /* Prompt user to select or create a project */
-        <div className="bg-white rounded-xl p-6 sm:p-12 border border-jira-border shadow-sm text-center">
-          <FolderKanban className="w-14 h-14 text-jira-subtle mx-auto mb-3 opacity-40" />
-          <h3 className="text-lg font-bold text-jira-navy mb-1.5">No Project Selected</h3>
-          <p className="text-xs text-jira-subtle max-w-md mx-auto mb-5 leading-relaxed">
-            Tickets belong to project workspaces. Please select an existing project from your workspace directory or create a new project to start reporting issues.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-3">
+        <EmptyState
+          icon={FolderKanban}
+          title={projects.length === 0 ? 'No projects yet' : 'No Project Selected'}
+          description={
+            projects.length === 0
+              ? 'Create your first project workspace to organize team members, track bugs, and manage your Kanban board.'
+              : 'Tickets belong to project workspaces. Please select an existing project from your workspace directory or create a new project to start reporting issues.'
+          }
+          action={
             <button
+              type="button"
               onClick={() => setIsCreateOpen(true)}
               className="inline-flex items-center space-x-1.5 px-4 py-2 bg-jira-blue text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition"
             >
               <Plus size={14} />
               <span>Create Project</span>
             </button>
-            <Link
-              to="/projects"
-              className="inline-flex items-center space-x-1.5 px-4 py-2 border border-jira-border text-jira-navy text-xs font-semibold rounded-lg hover:bg-gray-50 transition"
-            >
-              <span>View All Projects ({projects.length})</span>
-            </Link>
-          </div>
-        </div>
+          }
+          secondaryAction={
+            projects.length > 0 ? (
+              <Link
+                to="/projects"
+                className="inline-flex items-center space-x-1.5 px-4 py-2 border border-jira-border text-jira-navy text-xs font-semibold rounded-lg hover:bg-gray-50 transition"
+              >
+                <span>View All Projects ({projects.length})</span>
+              </Link>
+            ) : null
+          }
+        />
       )}
 
       {/* Modals */}

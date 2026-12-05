@@ -79,9 +79,11 @@ export default function Sidebar({
 
         {/* Desktop collapse toggle */}
         <button
+          type="button"
           onClick={onToggleCollapse}
           className="hidden md:flex p-1 rounded-lg text-jira-subtle hover:text-jira-navy hover:bg-gray-100 transition"
           title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
         </button>

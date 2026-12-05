@@ -3,9 +3,10 @@
  * Fetches and displays tickets for the selected project with server-side search,
  * status/priority/assignee filters, sorting, URL persistence, and threaded comments.
  */
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { useTicketFilters } from '../hooks/useTicketFilters';
 import { canUserEditTicket, canUserDeleteTicket } from '../utils/ticketPermissions';
 import TicketFilterBar from './TicketFilterBar';
@@ -15,14 +16,15 @@ import CreateTicketModal from './CreateTicketModal';
 import EditTicketModal from './EditTicketModal';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
 import TicketDetailModal from './TicketDetailModal';
+import LoadingSkeleton from './LoadingSkeleton';
+import ErrorState from './ErrorState';
+import EmptyState from './EmptyState';
 import {
   Ticket,
   Plus,
   Calendar,
   User,
-  AlertCircle,
   RefreshCw,
-  CheckCircle2,
   Inbox,
   MessageSquare,
   Edit3,
@@ -41,8 +43,7 @@ export default function TicketList({ project }) {
   const [resolvedKey, setResolvedKey] = useState('');
   const [manualRefreshing, setManualRefreshing] = useState(false);
   const [error, setError] = useState(null);
-  const [toast, setToast] = useState({ type: '', message: '' });
-  const toastTimerRef = useRef(null);
+  const { showToast } = useToast();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -53,23 +54,13 @@ export default function TicketList({ project }) {
   // Derived loading state avoids synchronous setState inside useEffect
   const loading = Boolean(projectId) && (manualRefreshing || resolvedKey !== requestKey);
 
-  // Clean up pending toast timer on unmount
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
-
-  // Trigger floating toast notification with timer reset (supports success and error)
-  const triggerToast = useCallback((msg, type = 'success') => {
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
-    setToast({ type, message: msg });
-    toastTimerRef.current = setTimeout(() => setToast({ type: '', message: '' }), 4500);
-  }, []);
+  // Trigger floating toast notification via shared ToastContext
+  const triggerToast = useCallback(
+    (msg, type = 'success') => {
+      showToast(msg, type);
+    },
+    [showToast]
+  );
 
   /**
    * Manual refresh / retry handler (uses active URL filter query string)
@@ -180,25 +171,6 @@ export default function TicketList({ project }) {
 
   return (
     <div className="space-y-4 min-w-0 max-w-full">
-      {/* Toast Notification */}
-      {toast.message && (
-        <div
-          role="status"
-          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 sm:max-w-sm z-50 flex items-center space-x-2 px-4 py-3 rounded-xl shadow-lg border text-xs font-semibold animate-in slide-in-from-bottom-3 duration-200 ${
-            toast.type === 'error'
-              ? 'bg-rose-600 text-white border-rose-700'
-              : 'bg-jira-navy text-white border-jira-navy/80'
-          }`}
-        >
-          {toast.type === 'error' ? (
-            <AlertCircle size={16} className="text-rose-200 shrink-0" />
-          ) : (
-            <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-          )}
-          <span className="break-words min-w-0">{toast.message}</span>
-        </div>
-      )}
-
       {/* Header and Quick Status Strip */}
       <div className="bg-white rounded-xl p-4 sm:p-5 border border-jira-border shadow-sm space-y-4 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -217,14 +189,17 @@ export default function TicketList({ project }) {
 
           <div className="flex items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={fetchTickets}
               disabled={loading}
-              className="p-2 border border-jira-border rounded-lg text-jira-subtle hover:text-jira-navy hover:bg-gray-50 transition"
+              className="p-2 border border-jira-border rounded-lg text-jira-subtle hover:text-jira-navy hover:bg-gray-50 transition disabled:opacity-60"
               title="Refresh tickets"
+              aria-label="Refresh tickets"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             </button>
             <button
+              type="button"
               onClick={() => setIsCreateOpen(true)}
               className="flex items-center space-x-1.5 px-3.5 py-2 bg-jira-blue hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
             >
@@ -236,9 +211,10 @@ export default function TicketList({ project }) {
 
         {/* Status Metrics Strip (clicking toggles status URL filter) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-1">
-          <div
+          <button
+            type="button"
             onClick={() => setFilter('status', status === 'To Do' ? '' : 'To Do')}
-            className={`cursor-pointer p-3 rounded-lg border transition ${
+            className={`text-left p-3 rounded-lg border transition ${
               status === 'To Do'
                 ? 'bg-gray-100 border-gray-400 ring-1 ring-gray-400'
                 : 'bg-gray-50/70 border-jira-border hover:bg-gray-100'
@@ -246,11 +222,12 @@ export default function TicketList({ project }) {
           >
             <p className="text-[11px] font-semibold text-jira-subtle uppercase tracking-wider">To Do</p>
             <p className="text-lg font-extrabold text-jira-navy">{todoCount}</p>
-          </div>
+          </button>
 
-          <div
+          <button
+            type="button"
             onClick={() => setFilter('status', status === 'In Progress' ? '' : 'In Progress')}
-            className={`cursor-pointer p-3 rounded-lg border transition ${
+            className={`text-left p-3 rounded-lg border transition ${
               status === 'In Progress'
                 ? 'bg-blue-100/70 border-jira-blue ring-1 ring-jira-blue'
                 : 'bg-blue-50/50 border-blue-200 hover:bg-blue-100/40'
@@ -258,11 +235,12 @@ export default function TicketList({ project }) {
           >
             <p className="text-[11px] font-semibold text-jira-blue uppercase tracking-wider">In Progress</p>
             <p className="text-lg font-extrabold text-jira-blue">{inProgressCount}</p>
-          </div>
+          </button>
 
-          <div
+          <button
+            type="button"
             onClick={() => setFilter('status', status === 'Done' ? '' : 'Done')}
-            className={`cursor-pointer p-3 rounded-lg border transition ${
+            className={`text-left p-3 rounded-lg border transition ${
               status === 'Done'
                 ? 'bg-emerald-100/70 border-emerald-500 ring-1 ring-emerald-500'
                 : 'bg-emerald-50/50 border-emerald-200 hover:bg-emerald-100/40'
@@ -270,7 +248,7 @@ export default function TicketList({ project }) {
           >
             <p className="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Done</p>
             <p className="text-lg font-extrabold text-emerald-700">{doneCount}</p>
-          </div>
+          </button>
         </div>
       </div>
 
@@ -282,68 +260,57 @@ export default function TicketList({ project }) {
         loading={loading}
       />
 
-      {/* Error Banner */}
-      {error && (
-        <div className="flex items-center justify-between p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs">
-          <div className="flex items-center space-x-2">
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-          <button
-            onClick={fetchTickets}
-            className="font-semibold underline hover:text-rose-800"
-          >
-            Retry
-          </button>
-        </div>
+      {/* Error Banner (when cached tickets are still visible) */}
+      {error && tickets.length > 0 && (
+        <ErrorState
+          compact
+          message={error}
+          onRetry={fetchTickets}
+          retrying={loading}
+        />
       )}
 
       {/* Tickets List Area */}
       {loading ? (
-        <div className="bg-white rounded-xl border border-jira-border p-6 space-y-3">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="animate-pulse flex items-center justify-between p-4 bg-gray-50 rounded-lg">
-              <div className="space-y-2 flex-1 max-w-lg">
-                <div className="h-4 bg-gray-200 rounded w-3/4" />
-                <div className="h-3 bg-gray-200 rounded w-1/2" />
-              </div>
-              <div className="flex space-x-3">
-                <div className="h-6 w-16 bg-gray-200 rounded" />
-                <div className="h-6 w-20 bg-gray-200 rounded" />
-              </div>
-            </div>
-          ))}
-        </div>
+        <LoadingSkeleton variant="tickets" message="Loading tickets..." />
+      ) : error && tickets.length === 0 ? (
+        <ErrorState
+          title="Could not load tickets"
+          message={error}
+          onRetry={fetchTickets}
+          retrying={loading}
+        />
       ) : tickets.length === 0 ? (
         /* Empty State */
-        <div className="bg-white rounded-xl border border-jira-border p-12 text-center shadow-sm">
-          <Inbox size={42} className="mx-auto text-jira-subtle opacity-40 mb-3" />
-          <h4 className="text-sm font-bold text-jira-navy mb-1">
-            {hasActiveFilters ? 'No tickets match your filters' : 'No tickets created yet'}
-          </h4>
-          <p className="text-xs text-jira-subtle max-w-md mx-auto mb-4">
-            {hasActiveFilters
+        <EmptyState
+          icon={Inbox}
+          title={hasActiveFilters ? 'No tickets match your filters' : 'No tickets created yet'}
+          description={
+            hasActiveFilters
               ? 'Try clearing your search query or adjusting the status, priority, or assignee filters.'
-              : 'Get started by filing a bug report, creating a feature request, or adding an agile task.'}
-          </p>
-
-          {hasActiveFilters ? (
-            <button
-              onClick={clearFilters}
-              className="inline-flex items-center space-x-1.5 px-4 py-2 bg-blue-50 text-jira-blue text-xs font-semibold rounded-lg hover:bg-blue-100 transition"
-            >
-              <span>Clear filters</span>
-            </button>
-          ) : (
-            <button
-              onClick={() => setIsCreateOpen(true)}
-              className="inline-flex items-center space-x-1.5 px-4 py-2 bg-jira-blue text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition"
-            >
-              <Plus size={14} />
-              <span>Create First Ticket</span>
-            </button>
-          )}
-        </div>
+              : 'Get started by filing a bug report, creating a feature request, or adding an agile task.'
+          }
+          action={
+            hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="inline-flex items-center space-x-1.5 px-4 py-2 bg-blue-50 text-jira-blue text-xs font-semibold rounded-lg hover:bg-blue-100 transition"
+              >
+                <span>Clear filters</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsCreateOpen(true)}
+                className="inline-flex items-center space-x-1.5 px-4 py-2 bg-jira-blue text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition"
+              >
+                <Plus size={14} />
+                <span>Create First Ticket</span>
+              </button>
+            )
+          }
+        />
       ) : (
         /* Populated Tickets List */
         <div className="bg-white rounded-xl border border-jira-border shadow-sm divide-y divide-jira-border/60 overflow-hidden">

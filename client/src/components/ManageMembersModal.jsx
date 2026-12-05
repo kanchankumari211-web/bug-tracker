@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { useProjects } from '../context/ProjectContext';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { 
   X, 
   Users, 
@@ -20,16 +21,20 @@ import {
 export default function ManageMembersModal({ isOpen, project, onClose }) {
   const [inviteEmail, setInviteEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmRemoveId, setConfirmRemoveId] = useState(null);
+  const [removingId, setRemovingId] = useState(null);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
 
   const { addMember, removeMember } = useProjects();
   const { user: currentUser } = useAuth();
+  const { showToast } = useToast();
 
   if (!isOpen || !project) return null;
 
   const handleClose = () => {
     setFeedback({ type: '', message: '' });
     setInviteEmail('');
+    setConfirmRemoveId(null);
     onClose();
   };
 
@@ -40,71 +45,91 @@ export default function ManageMembersModal({ isOpen, project, onClose }) {
     setFeedback({ type: '', message: '' });
 
     if (!inviteEmail.trim()) {
-      setFeedback({ type: 'error', message: 'Please enter a user email address' });
+      const msg = 'Please enter a user email address';
+      setFeedback({ type: 'error', message: msg });
+      showToast(msg, 'error');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      await addMember(project._id, inviteEmail.trim());
+      const targetEmail = inviteEmail.trim();
+      await addMember(project._id, targetEmail);
+      const successMsg = `Member with email "${targetEmail}" added successfully!`;
       setFeedback({
         type: 'success',
-        message: `Member with email "${inviteEmail}" added successfully!`,
+        message: successMsg,
       });
+      showToast(successMsg, 'success');
       setInviteEmail('');
     } catch (err) {
+      const msg = err.message || 'Failed to add member';
       setFeedback({
         type: 'error',
-        message: err.message || 'Failed to add member',
+        message: msg,
       });
+      showToast(msg, 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleRemoveMember = async (memberId, memberName) => {
-    if (!window.confirm(`Are you sure you want to remove ${memberName} from this project?`)) {
-      return;
-    }
-
+    setRemovingId(memberId);
     try {
       await removeMember(project._id, memberId);
+      const successMsg = `${memberName} was removed from the project team.`;
       setFeedback({
         type: 'success',
-        message: `${memberName} was removed from the project team.`,
+        message: successMsg,
       });
+      showToast(successMsg, 'success');
+      setConfirmRemoveId(null);
     } catch (err) {
+      const msg = err.message || 'Failed to remove member';
       setFeedback({
         type: 'error',
-        message: err.message || 'Failed to remove member',
+        message: msg,
       });
+      showToast(msg, 'error');
+    } finally {
+      setRemovingId(null);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-xl shadow-xl border border-jira-border w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh]">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="manage-members-title"
+    >
+      <div className="bg-white rounded-xl shadow-xl border border-jira-border w-full max-w-lg overflow-hidden flex flex-col max-h-[85vh] min-w-0">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-jira-border bg-gray-50/50">
-          <div className="flex items-center space-x-2.5">
-            <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg">
-              <Users size={20} />
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-jira-border bg-gray-50/50">
+          <div className="flex items-center space-x-2.5 min-w-0">
+            <div className="p-2 bg-indigo-100 text-indigo-700 rounded-lg shrink-0">
+              <Users size={20} aria-hidden="true" />
             </div>
-            <div>
-              <h3 className="text-base font-bold text-jira-navy">Project Team Members</h3>
-              <p className="text-xs text-jira-subtle">{project.title}</p>
+            <div className="min-w-0">
+              <h3 id="manage-members-title" className="text-base font-bold text-jira-navy truncate">
+                Project Team Members
+              </h3>
+              <p className="text-xs text-jira-subtle truncate">{project.title}</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={handleClose}
-            className="text-jira-subtle hover:text-jira-navy p-1.5 rounded-lg hover:bg-gray-100 transition"
+            aria-label="Close team members modal"
+            className="text-jira-subtle hover:text-jira-navy p-1.5 rounded-lg hover:bg-gray-100 transition shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="p-6 space-y-5 overflow-y-auto">
+        <div className="p-4 sm:p-6 space-y-5 overflow-y-auto">
           {/* Feedback message */}
           {feedback.message && (
             <div
@@ -202,13 +227,38 @@ export default function ManageMembersModal({ isOpen, project, onClose }) {
 
                     {/* Remove Action (Owner only, cannot remove self) */}
                     {isOwner && !isProjectOwner && (
-                      <button
-                        onClick={() => handleRemoveMember(member._id, member.name)}
-                        className="text-jira-subtle hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition"
-                        title="Remove member"
-                      >
-                        <Trash2 size={14} />
-                      </button>
+                      <div className="shrink-0">
+                        {confirmRemoveId === member._id ? (
+                          <div className="flex items-center gap-1 text-[11px]">
+                            <button
+                              type="button"
+                              disabled={removingId === member._id}
+                              onClick={() => handleRemoveMember(member._id, member.name)}
+                              className="px-2 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white font-semibold transition disabled:opacity-60"
+                            >
+                              {removingId === member._id ? '...' : 'Remove'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={removingId === member._id}
+                              onClick={() => setConfirmRemoveId(null)}
+                              className="px-2 py-1 rounded bg-gray-200 hover:bg-gray-300 text-jira-navy font-semibold transition"
+                            >
+                              No
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRemoveId(member._id)}
+                            className="text-jira-subtle hover:text-rose-600 p-1.5 rounded-lg hover:bg-rose-50 transition"
+                            title="Remove member"
+                            aria-label={`Remove ${member.name} from project`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 );

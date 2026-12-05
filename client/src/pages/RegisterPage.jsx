@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { LayoutDashboard, Lock, Mail, User, AlertCircle, Loader2, Shield } from 'lucide-react';
 
 export default function RegisterPage() {
@@ -17,6 +18,7 @@ export default function RegisterPage() {
   const [localError, setLocalError] = useState('');
 
   const { register } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -24,44 +26,53 @@ export default function RegisterPage() {
     setLocalError('');
 
     if (!name.trim() || !email.trim() || !password) {
-      setLocalError('Please complete all required fields');
+      const msg = 'Please complete all required fields';
+      setLocalError(msg);
+      showToast(msg, 'error');
       return;
     }
 
     if (password.length < 6) {
-      setLocalError('Password must be at least 6 characters long');
+      const msg = 'Password must be at least 6 characters long';
+      setLocalError(msg);
+      showToast(msg, 'error');
       return;
     }
 
     if (password !== confirmPassword) {
-      setLocalError('Passwords do not match');
+      const msg = 'Passwords do not match';
+      setLocalError(msg);
+      showToast(msg, 'error');
       return;
     }
 
     setIsSubmitting(true);
     try {
       await register(name.trim(), email.trim(), password, role);
+      showToast('Account created! Welcome to BugTracker.', 'success');
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setLocalError(err.message || 'Registration failed. Please try again.');
+      const msg = err.message || 'Registration failed. Please try again.';
+      setLocalError(msg);
+      showToast(msg, 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-jira-bg flex flex-col justify-center items-center px-4 py-12">
+    <div className="min-h-screen bg-jira-bg flex flex-col justify-center items-center px-4 py-10 sm:py-12">
       {/* Brand Header */}
-      <div className="mb-8 text-center">
+      <div className="mb-6 sm:mb-8 text-center">
         <div className="inline-flex items-center justify-center p-3 bg-jira-blue text-white rounded-xl shadow-md mb-3">
-          <LayoutDashboard size={28} />
+          <LayoutDashboard size={28} aria-hidden="true" />
         </div>
-        <h1 className="text-2xl font-bold text-jira-navy tracking-tight">Create your account</h1>
-        <p className="text-sm text-jira-subtle mt-1">Get started tracking issues with your team</p>
+        <h1 className="text-xl sm:text-2xl font-bold text-jira-navy tracking-tight">Create your account</h1>
+        <p className="text-xs sm:text-sm text-jira-subtle mt-1">Get started tracking issues with your team</p>
       </div>
 
       {/* Registration Card */}
-      <div className="w-full max-w-md bg-white rounded-xl shadow-sm border border-jira-border p-8">
+      <div className="w-full max-w-md bg-white rounded-xl shadow-sm border border-jira-border p-5 sm:p-8">
         {localError && (
           <div className="mb-5 flex items-start space-x-2.5 p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
             <AlertCircle size={18} className="shrink-0 mt-0.5" />
@@ -108,7 +119,7 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-jira-subtle mb-1.5">
                 Password

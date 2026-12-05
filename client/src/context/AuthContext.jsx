@@ -11,8 +11,9 @@ const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('bugtracker_token') || null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('bugtracker_token')));
   const [error, setError] = useState(null);
+  const [sessionError, setSessionError] = useState(null);
 
   /**
    * Log out current user & clear stored auth and workspace selection
@@ -23,6 +24,7 @@ export const AuthProvider = ({ children }) => {
     setToken(null);
     setUser(null);
     setError(null);
+    setSessionError(null);
   }, []);
 
   // Listen for 401 unauthorized events dispatched by apiClient when a token expires mid-session
@@ -35,33 +37,75 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
   }, [logout]);
 
-  // Check and restore active user session on initial load / page refresh
+  // Verify stored token on initial mount without synchronous setState in effect
   useEffect(() => {
-    const loadCurrentUser = async () => {
-      const savedToken = localStorage.getItem('bugtracker_token');
-      if (!savedToken) {
-        setLoading(false);
-        return;
-      }
+    const savedToken = localStorage.getItem('bugtracker_token');
+    if (!savedToken) return;
 
+    let ignore = false;
+    const verifyInitialSession = async () => {
       try {
         const response = await apiClient('/auth/me');
+        if (ignore) return;
         if (response.success && response.user) {
           setUser(response.user);
           setToken(savedToken);
+          setSessionError(null);
         } else {
-          // Token is invalid/expired
           logout();
         }
       } catch (err) {
-        console.warn('Session verification failed:', err.message);
-        logout();
+        if (ignore) return;
+        if (err.status === 401) {
+          logout();
+        } else {
+          setSessionError(
+            err.message || 'Unable to reach the server. Please check your connection and try again.'
+          );
+        }
       } finally {
-        setLoading(false);
+        if (!ignore) {
+          setLoading(false);
+        }
       }
     };
 
-    loadCurrentUser();
+    verifyInitialSession();
+    return () => {
+      ignore = true;
+    };
+  }, [logout]);
+
+  // Explicit retry handler when session verification fails due to network error
+  const loadCurrentUser = useCallback(async () => {
+    const savedToken = localStorage.getItem('bugtracker_token');
+    if (!savedToken) {
+      setLoading(false);
+      setSessionError(null);
+      return;
+    }
+
+    setLoading(true);
+    setSessionError(null);
+    try {
+      const response = await apiClient('/auth/me');
+      if (response.success && response.user) {
+        setUser(response.user);
+        setToken(savedToken);
+      } else {
+        logout();
+      }
+    } catch (err) {
+      if (err.status === 401) {
+        logout();
+      } else {
+        setSessionError(
+          err.message || 'Unable to reach the server. Please check your connection and try again.'
+        );
+      }
+    } finally {
+      setLoading(false);
+    }
   }, [logout]);
 
   /**
@@ -114,6 +158,8 @@ export const AuthProvider = ({ children }) => {
     isAuthenticated: !!user,
     loading,
     error,
+    sessionError,
+    retrySession: loadCurrentUser,
     login,
     register,
     logout,

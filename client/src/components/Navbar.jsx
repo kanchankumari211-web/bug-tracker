@@ -65,7 +65,10 @@ export default function Navbar({ onMobileMenuToggle }) {
         {/* Project Selector Dropdown (capped width on mobile so hamburger & avatar stay visible) */}
         <div className="relative min-w-0" ref={projectDropdownRef}>
           <button
+            type="button"
             onClick={() => setProjectDropdownOpen(!projectDropdownOpen)}
+            aria-expanded={projectDropdownOpen}
+            aria-label="Switch project workspace"
             className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 bg-gray-50 hover:bg-gray-100 border border-jira-border rounded-lg text-xs font-semibold text-jira-navy transition max-w-[40vw] sm:max-w-[200px] min-w-0"
             title="Switch project"
           >

@@ -4,7 +4,7 @@
  * Supports server-side filtering & search with URL persistence, mouse/touch/keyboard
  * drag-and-drop, optimistic UI updates, rollback on API failure, and threaded comments.
  */
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   DndContext,
@@ -17,6 +17,7 @@ import {
   rectIntersection,
 } from '@dnd-kit/core';
 import { useProjects } from '../context/ProjectContext';
+import { useToast } from '../context/ToastContext';
 import { apiClient } from '../api/apiClient';
 import { useTicketFilters } from '../hooks/useTicketFilters';
 import TicketFilterBar from '../components/TicketFilterBar';
@@ -27,14 +28,14 @@ import EditTicketModal from '../components/EditTicketModal';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import CreateProjectModal from '../components/CreateProjectModal';
 import TicketDetailModal from '../components/TicketDetailModal';
+import LoadingSkeleton from '../components/LoadingSkeleton';
+import ErrorState from '../components/ErrorState';
+import EmptyState from '../components/EmptyState';
 import {
   Kanban,
   Plus,
   RefreshCw,
   FolderKanban,
-  Loader2,
-  AlertCircle,
-  CheckCircle2,
   List,
   Inbox,
 } from 'lucide-react';
@@ -58,26 +59,10 @@ function ProjectBoardView({ project }) {
   const [isDeletingTicket, setIsDeletingTicket] = useState(false);
   const [isCreateTicketOpen, setIsCreateTicketOpen] = useState(false);
 
+  const { showToast } = useToast();
+
   // Derived loading state avoids synchronous setState inside useEffect
   const loading = manualRefreshing || resolvedKey !== requestKey;
-
-  // Toast state (supports both 'success' and 'error' messages)
-  const [toast, setToast] = useState({ type: '', message: '' });
-  const toastTimerRef = useRef(null);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
-
-  const showToast = useCallback((type, message) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast({ type, message });
-    toastTimerRef.current = setTimeout(() => {
-      setToast({ type: '', message: '' });
-    }, 4500);
-  }, []);
 
   // Configure sensors for mouse, mobile touch (delay allows horizontal scroll without accidental drag), and keyboard
   const sensors = useSensors(
@@ -187,13 +172,13 @@ function ProjectBoardView({ project }) {
           prev.map((t) => (t._id === draggedId ? data.ticket : t))
         );
       }
-      showToast('success', `Moved "${draggedTicket.title}" to ${targetStatus}`);
+      showToast(`Moved "${draggedTicket.title}" to ${targetStatus}`, 'success');
     } catch (err) {
       // 3. Roll back card to its old column and display error toast
       setTickets(previousTickets);
       showToast(
-        'error',
-        `Failed to move ticket: ${err.message || 'Server error. Reverted change.'}`
+        `Failed to move ticket: ${err.message || 'Server error. Reverted change.'}`,
+        'error'
       );
     }
   };
@@ -203,7 +188,7 @@ function ProjectBoardView({ project }) {
   };
 
   const handleTicketCreated = (newTicket) => {
-    showToast('success', `Ticket "${newTicket.title}" added to ${newTicket.status}`);
+    showToast(`Ticket "${newTicket.title}" added to ${newTicket.status}`, 'success');
     handleRefresh();
   };
 
@@ -216,7 +201,7 @@ function ProjectBoardView({ project }) {
       setSelectedTicket(updatedTicket);
     }
     if (!silent) {
-      showToast('success', `Ticket "${updatedTicket.title}" updated successfully`);
+      showToast(`Ticket "${updatedTicket.title}" updated successfully`, 'success');
     }
   };
 
@@ -227,7 +212,7 @@ function ProjectBoardView({ project }) {
       setSelectedTicket(null);
     }
     if (!silent) {
-      showToast('success', 'Ticket deleted successfully');
+      showToast('Ticket deleted successfully', 'success');
     }
   };
 
@@ -240,8 +225,8 @@ function ProjectBoardView({ project }) {
       setDeletingTicket(null);
     } catch (err) {
       showToast(
-        'error',
-        err.message || 'You do not have permission to delete this ticket.'
+        err.message || 'You do not have permission to delete this ticket.',
+        'error'
       );
       setDeletingTicket(null);
     } finally {
@@ -251,24 +236,6 @@ function ProjectBoardView({ project }) {
 
   return (
     <div className="space-y-5 min-w-0 max-w-full">
-      {/* Floating Toast Notification */}
-      {toast.message && (
-        <div
-          role="status"
-          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 sm:max-w-sm z-50 flex items-center space-x-2 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold animate-in slide-in-from-bottom-3 duration-200 border ${
-            toast.type === 'error'
-              ? 'bg-rose-600 text-white border-rose-700'
-              : 'bg-jira-navy text-white border-jira-navy/80'
-          }`}
-        >
-          {toast.type === 'error' ? (
-            <AlertCircle size={16} className="text-rose-200 shrink-0" />
-          ) : (
-            <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-          )}
-          <span className="break-words min-w-0">{toast.message}</span>
-        </div>
-      )}
 
       {/* Board Header */}
       <div className="bg-white rounded-xl p-4 sm:p-5 border border-jira-border shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0">
@@ -297,10 +264,12 @@ function ProjectBoardView({ project }) {
             <span>List View</span>
           </Link>
           <button
+            type="button"
             onClick={handleRefresh}
             disabled={loading}
-            className="p-2 border border-jira-border rounded-lg text-jira-subtle hover:text-jira-navy hover:bg-gray-50 transition"
+            className="p-2 border border-jira-border rounded-lg text-jira-subtle hover:text-jira-navy hover:bg-gray-50 transition disabled:opacity-60"
             title="Refresh board"
+            aria-label="Refresh board"
           >
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           </button>
@@ -323,53 +292,58 @@ function ProjectBoardView({ project }) {
       />
 
       {/* Error Banner */}
-      {error && (
-        <div className="flex items-center justify-between p-4 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs">
-          <div className="flex items-center space-x-2">
-            <AlertCircle size={16} />
-            <span>{error}</span>
-          </div>
-          <button
-            onClick={handleRefresh}
-            className="font-semibold underline hover:text-rose-800"
-          >
-            Retry
-          </button>
-        </div>
+      {error && tickets.length > 0 && (
+        <ErrorState
+          compact
+          message={error}
+          onRetry={handleRefresh}
+          retrying={loading}
+        />
       )}
 
-      {/* Empty Filter Match Banner */}
-      {!loading && !error && hasActiveFilters && tickets.length === 0 && (
-        <div className="bg-white rounded-xl border border-jira-border p-6 text-center shadow-sm">
-          <Inbox size={30} className="mx-auto text-jira-subtle opacity-40 mb-2" />
-          <h4 className="text-sm font-bold text-jira-navy">No tickets match your filters</h4>
-          <p className="text-xs text-jira-subtle mt-1 mb-3">
-            Adjust your search keyword or filter selections to see matching cards on the board.
-          </p>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="px-3.5 py-1.5 bg-blue-50 text-jira-blue text-xs font-semibold rounded-lg hover:bg-blue-100 transition"
-          >
-            Clear filters
-          </button>
-        </div>
+      {/* Empty State Banner */}
+      {!loading && !error && tickets.length === 0 && (
+        <EmptyState
+          icon={Inbox}
+          title={hasActiveFilters ? 'No tickets match your filters' : 'No tickets on this board yet'}
+          description={
+            hasActiveFilters
+              ? 'Adjust your search keyword or filter selections to see matching cards on the board.'
+              : 'Create your first ticket and drag cards across To Do, In Progress, and Done.'
+          }
+          action={
+            hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="px-3.5 py-2 bg-blue-50 text-jira-blue text-xs font-semibold rounded-lg hover:bg-blue-100 transition"
+              >
+                Clear filters
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsCreateTicketOpen(true)}
+                className="inline-flex items-center space-x-1.5 px-4 py-2 bg-jira-blue text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition"
+              >
+                <Plus size={14} />
+                <span>Create First Ticket</span>
+              </button>
+            )
+          }
+        />
       )}
 
       {/* Board Area */}
       {loading ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          {BOARD_COLUMNS.map((col) => (
-            <div
-              key={col}
-              className="bg-white rounded-xl border border-jira-border p-4 space-y-3 min-h-[380px] animate-pulse"
-            >
-              <div className="h-5 bg-gray-200 rounded w-1/3" />
-              <div className="h-24 bg-gray-100 rounded-xl" />
-              <div className="h-24 bg-gray-100 rounded-xl" />
-            </div>
-          ))}
-        </div>
+        <LoadingSkeleton variant="board" message="Loading Kanban board..." />
+      ) : error && tickets.length === 0 ? (
+        <ErrorState
+          title="Could not load board tickets"
+          message={error}
+          onRetry={handleRefresh}
+          retrying={loading}
+        />
       ) : (
         <DndContext
           sensors={sensors}
@@ -446,47 +420,68 @@ function ProjectBoardView({ project }) {
 }
 
 export default function BoardPage() {
-  const { projects, selectedProject, loading: projectsLoading } = useProjects();
+  const {
+    projects,
+    selectedProject,
+    loading: projectsLoading,
+    error: projectsError,
+    fetchProjects,
+  } = useProjects();
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
 
   if (projectsLoading && !selectedProject) {
+    return <LoadingSkeleton variant="board" message="Loading Kanban board..." />;
+  }
+
+  if (projectsError && !selectedProject) {
     return (
-      <div className="bg-white rounded-xl p-12 border border-jira-border shadow-sm text-center">
-        <Loader2 className="w-8 h-8 text-jira-blue animate-spin mx-auto mb-3" />
-        <p className="text-xs font-medium text-jira-subtle">Loading Kanban board...</p>
-      </div>
+      <ErrorState
+        title="Could not load projects"
+        message={projectsError}
+        onRetry={fetchProjects}
+        retrying={projectsLoading}
+      />
     );
   }
 
   if (!selectedProject) {
     return (
-      <div className="bg-white rounded-xl p-6 sm:p-12 border border-jira-border shadow-sm text-center">
-        <FolderKanban className="w-14 h-14 text-jira-subtle mx-auto mb-3 opacity-40" />
-        <h3 className="text-lg font-bold text-jira-navy mb-1.5">No Project Selected</h3>
-        <p className="text-xs text-jira-subtle max-w-md mx-auto mb-5 leading-relaxed">
-          Select an existing project or create a new workspace to view and manage its Kanban board.
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <button
-            onClick={() => setIsCreateProjectOpen(true)}
-            className="inline-flex items-center space-x-1.5 px-4 py-2 bg-jira-blue text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition"
-          >
-            <Plus size={14} />
-            <span>Create Project</span>
-          </button>
-          <Link
-            to="/projects"
-            className="inline-flex items-center space-x-1.5 px-4 py-2 border border-jira-border text-jira-navy text-xs font-semibold rounded-lg hover:bg-gray-50 transition"
-          >
-            <span>View All Projects ({projects.length})</span>
-          </Link>
-        </div>
+      <>
+        <EmptyState
+          icon={FolderKanban}
+          title={projects.length === 0 ? 'No projects yet' : 'No Project Selected'}
+          description={
+            projects.length === 0
+              ? 'Create your first project workspace to organize tickets on a Kanban board.'
+              : 'Select an existing project or create a new workspace to view and manage its Kanban board.'
+          }
+          action={
+            <button
+              type="button"
+              onClick={() => setIsCreateProjectOpen(true)}
+              className="inline-flex items-center space-x-1.5 px-4 py-2 bg-jira-blue text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition"
+            >
+              <Plus size={14} />
+              <span>Create Project</span>
+            </button>
+          }
+          secondaryAction={
+            projects.length > 0 ? (
+              <Link
+                to="/projects"
+                className="inline-flex items-center space-x-1.5 px-4 py-2 border border-jira-border text-jira-navy text-xs font-semibold rounded-lg hover:bg-gray-50 transition"
+              >
+                <span>View All Projects ({projects.length})</span>
+              </Link>
+            ) : null
+          }
+        />
 
         <CreateProjectModal
           isOpen={isCreateProjectOpen}
           onClose={() => setIsCreateProjectOpen(false)}
         />
-      </div>
+      </>
     );
   }
 

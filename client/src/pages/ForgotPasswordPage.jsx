@@ -5,6 +5,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../api/apiClient';
+import { useToast } from '../context/ToastContext';
 import { 
   LayoutDashboard, 
   Mail, 
@@ -18,13 +19,16 @@ export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState({ type: '', message: '' });
+  const { showToast } = useToast();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFeedback({ type: '', message: '' });
 
     if (!email.trim()) {
-      setFeedback({ type: 'error', message: 'Please provide your email address' });
+      const msg = 'Please provide your email address';
+      setFeedback({ type: 'error', message: msg });
+      showToast(msg, 'error');
       return;
     }
 
@@ -35,18 +39,22 @@ export default function ForgotPasswordPage() {
         body: { email: email.trim() },
       });
 
+      const successMsg =
+        data.message ||
+        'If an account with that email exists, a password reset link has been sent.';
       setFeedback({
         type: 'success',
-        message:
-          data.message ||
-          'If an account with that email exists, a password reset link has been sent.',
+        message: successMsg,
       });
+      showToast(successMsg, 'success');
       setEmail('');
     } catch (err) {
+      const errMsg = err.message || 'Something went wrong. Please try again later.';
       setFeedback({
         type: 'error',
-        message: err.message || 'Something went wrong. Please try again later.',
+        message: errMsg,
       });
+      showToast(errMsg, 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -66,7 +74,7 @@ export default function ForgotPasswordPage() {
       </div>
 
       {/* Card Form */}
-      <div className="w-full max-w-md bg-white rounded-xl shadow-sm border border-jira-border p-8">
+      <div className="w-full max-w-md bg-white rounded-xl shadow-sm border border-jira-border p-5 sm:p-8">
         {feedback.message && (
           <div
             className={`mb-5 flex items-start space-x-2.5 p-3.5 rounded-lg text-xs leading-relaxed ${

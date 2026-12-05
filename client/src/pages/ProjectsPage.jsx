@@ -6,9 +6,14 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProjects } from '../context/ProjectContext';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import CreateProjectModal from '../components/CreateProjectModal';
 import EditProjectModal from '../components/EditProjectModal';
 import ManageMembersModal from '../components/ManageMembersModal';
+import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
+import LoadingSkeleton from '../components/LoadingSkeleton';
+import ErrorState from '../components/ErrorState';
+import EmptyState from '../components/EmptyState';
 import { 
   FolderKanban, 
   Plus, 
@@ -16,18 +21,28 @@ import {
   Edit3, 
   Trash2, 
   ExternalLink, 
-  Search, 
-  Loader2 
+  Search 
 } from 'lucide-react';
 
 export default function ProjectsPage() {
-  const { projects, selectedProject, setSelectedProject, deleteProject, loading } = useProjects();
+  const {
+    projects,
+    selectedProject,
+    setSelectedProject,
+    deleteProject,
+    loading,
+    error,
+    fetchProjects,
+  } = useProjects();
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
+  const [deletingProject, setDeletingProject] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   // Store only the project ID so the modal always reads live updated member data from ProjectContext
   const [managingMembersProjectId, setManagingMembersProjectId] = useState(null);
   const managingMembersProject = projects.find((p) => p._id === managingMembersProjectId) || null;
@@ -41,14 +56,18 @@ export default function ProjectsPage() {
     );
   });
 
-  const handleDelete = async (projectId, projectTitle) => {
-    if (!window.confirm(`Are you sure you want to delete project "${projectTitle}"? This cannot be undone.`)) {
-      return;
-    }
+  const handleConfirmDelete = async () => {
+    if (!deletingProject) return;
+    setIsDeleting(true);
     try {
-      await deleteProject(projectId);
+      await deleteProject(deletingProject._id);
+      showToast(`Project "${deletingProject.title}" deleted successfully`, 'success');
+      setDeletingProject(null);
     } catch (err) {
-      alert(`Delete failed: ${err.message}`);
+      showToast(err.message || 'Failed to delete project', 'error');
+      setDeletingProject(null);
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -94,35 +113,51 @@ export default function ProjectsPage() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Filter projects by title, description, or owner..."
+          aria-label="Filter projects"
           className="w-full pl-9 pr-4 py-2 text-xs bg-white border border-jira-border rounded-lg focus:outline-none focus:ring-2 focus:ring-jira-blue transition shadow-sm"
         />
       </div>
 
       {/* Projects Grid / List */}
       {loading ? (
-        <div className="p-12 text-center bg-white rounded-xl border border-jira-border">
-          <Loader2 className="w-8 h-8 text-jira-blue animate-spin mx-auto mb-2" />
-          <p className="text-xs text-jira-subtle">Loading your project workspaces...</p>
-        </div>
+        <LoadingSkeleton variant="projects" message="Loading your project workspaces..." />
+      ) : error && projects.length === 0 ? (
+        <ErrorState
+          title="Could not load projects"
+          message={error}
+          onRetry={fetchProjects}
+          retrying={loading}
+        />
       ) : filteredProjects.length === 0 ? (
-        <div className="p-12 text-center bg-white rounded-xl border border-jira-border">
-          <FolderKanban className="w-12 h-12 text-jira-subtle mx-auto mb-3 opacity-40" />
-          <h3 className="text-sm font-bold text-jira-navy mb-1">No Projects Found</h3>
-          <p className="text-xs text-jira-subtle mb-4">
-            {searchQuery
-              ? `No projects matched "${searchQuery}".`
-              : "You don't have any projects yet. Create your first project to get started!"}
-          </p>
-          {!searchQuery && (
-            <button
-              onClick={() => setIsCreateOpen(true)}
-              className="inline-flex items-center space-x-1.5 px-4 py-2 bg-jira-blue text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition"
-            >
-              <Plus size={14} />
-              <span>Create Project</span>
-            </button>
-          )}
-        </div>
+        <EmptyState
+          icon={FolderKanban}
+          title={searchQuery ? 'No Projects Match Your Search' : 'No projects yet'}
+          description={
+            searchQuery
+              ? `No projects matched "${searchQuery}". Try clearing your search filter.`
+              : "You don't have any projects yet. Create your first project to organize tickets and invite teammates!"
+          }
+          action={
+            searchQuery ? (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="inline-flex items-center space-x-1.5 px-4 py-2 bg-blue-50 text-jira-blue text-xs font-semibold rounded-lg hover:bg-blue-100 transition"
+              >
+                <span>Clear search</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setIsCreateOpen(true)}
+                className="inline-flex items-center space-x-1.5 px-4 py-2 bg-jira-blue text-white text-xs font-semibold rounded-lg shadow-sm hover:bg-blue-700 transition"
+              >
+                <Plus size={14} />
+                <span>Create Project</span>
+              </button>
+            )
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredProjects.map((project) => {
@@ -198,9 +233,11 @@ export default function ProjectsPage() {
                   <div className="flex items-center space-x-1">
                     {/* Team Members Button */}
                     <button
+                      type="button"
                       onClick={() => setManagingMembersProjectId(project._id)}
                       className="p-1.5 rounded-lg text-jira-subtle hover:text-indigo-600 hover:bg-indigo-50 transition"
                       title="Manage Team Members"
+                      aria-label={`Manage members for ${project.title}`}
                     >
                       <Users size={15} />
                     </button>
@@ -209,16 +246,20 @@ export default function ProjectsPage() {
                     {isOwner && (
                       <>
                         <button
+                          type="button"
                           onClick={() => setEditingProject(project)}
                           className="p-1.5 rounded-lg text-jira-subtle hover:text-amber-600 hover:bg-amber-50 transition"
                           title="Edit Project"
+                          aria-label={`Edit project ${project.title}`}
                         >
                           <Edit3 size={15} />
                         </button>
                         <button
-                          onClick={() => handleDelete(project._id, project.title)}
+                          type="button"
+                          onClick={() => setDeletingProject(project)}
                           className="p-1.5 rounded-lg text-jira-subtle hover:text-rose-600 hover:bg-rose-50 transition"
                           title="Delete Project"
+                          aria-label={`Delete project ${project.title}`}
                         >
                           <Trash2 size={15} />
                         </button>
@@ -250,6 +291,17 @@ export default function ProjectsPage() {
         isOpen={!!managingMembersProject}
         project={managingMembersProject}
         onClose={() => setManagingMembersProjectId(null)}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={!!deletingProject}
+        itemName={deletingProject?.title}
+        title="Confirm Project Deletion"
+        promptText="Delete this project? This cannot be undone."
+        warningText="All tickets and comments belonging to this project will also be permanently deleted."
+        isDeleting={isDeleting}
+        onCancel={() => setDeletingProject(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

@@ -4,6 +4,7 @@
  */
 import React, { useState } from 'react';
 import { useProjects } from '../context/ProjectContext';
+import { useToast } from '../context/ToastContext';
 import { X, Edit3, AlertCircle, Loader2 } from 'lucide-react';
 
 export default function EditProjectModal({ isOpen, project, onClose, onSuccess }) {
@@ -13,6 +14,7 @@ export default function EditProjectModal({ isOpen, project, onClose, onSuccess }
   const [error, setError] = useState('');
 
   const { updateProject } = useProjects();
+  const { showToast } = useToast();
 
   if (!isOpen || !project) return null;
 
@@ -36,37 +38,49 @@ export default function EditProjectModal({ isOpen, project, onClose, onSuccess }
         title: title.trim(),
         description: description.trim(),
       });
+      showToast(`Project "${updated?.title || title.trim()}" updated`, 'success');
       if (onSuccess) onSuccess(updated);
       onClose();
     } catch (err) {
-      setError(err.message || 'Failed to update project');
+      const msg = err.message || 'Failed to update project';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 backdrop-blur-sm animate-in fade-in duration-200"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-project-title"
+    >
       <div className="bg-white rounded-xl shadow-xl border border-jira-border w-full max-w-lg overflow-hidden">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-jira-border bg-gray-50/50">
-          <div className="flex items-center space-x-2.5">
-            <div className="p-2 bg-amber-100 text-amber-700 rounded-lg">
-              <Edit3 size={20} />
+        <div className="flex items-center justify-between px-4 sm:px-6 py-4 border-b border-jira-border bg-gray-50/50">
+          <div className="flex items-center space-x-2.5 min-w-0">
+            <div className="p-2 bg-amber-100 text-amber-700 rounded-lg shrink-0">
+              <Edit3 size={20} aria-hidden="true" />
             </div>
-            <div>
-              <h3 className="text-base font-bold text-jira-navy">Edit Project Details</h3>
-              <p className="text-xs text-jira-subtle">Update name and project description</p>
+            <div className="min-w-0">
+              <h3 id="edit-project-title" className="text-base font-bold text-jira-navy truncate">
+                Edit Project Details
+              </h3>
+              <p className="text-xs text-jira-subtle truncate">Update name and project description</p>
             </div>
           </div>
           <button
+            type="button"
             onClick={handleClose}
-            className="text-jira-subtle hover:text-jira-navy p-1.5 rounded-lg hover:bg-gray-100 transition"
+            aria-label="Close edit project modal"
+            className="text-jira-subtle hover:text-jira-navy p-1.5 rounded-lg hover:bg-gray-100 transition shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4">
           {error && (
             <div className="flex items-start space-x-2.5 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs">
               <AlertCircle size={16} className="shrink-0 mt-0.5" />

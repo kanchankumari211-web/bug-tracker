@@ -3,13 +3,17 @@
  * Displays full ticket metadata & description alongside a chronological,
  * threaded comment discussion where project members can post, reply, and delete.
  */
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { apiClient } from '../api/apiClient';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import PriorityBadge from './PriorityBadge';
 import StatusBadge from './StatusBadge';
 import EditTicketModal from './EditTicketModal';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
+import LoadingSkeleton from './LoadingSkeleton';
+import ErrorState from './ErrorState';
+import EmptyState from './EmptyState';
 import { formatRelativeTime } from '../utils/formatRelativeTime';
 import { canUserEditTicket, canUserDeleteTicket } from '../utils/ticketPermissions';
 import {
@@ -22,8 +26,6 @@ import {
   Edit3,
   Send,
   Loader2,
-  AlertCircle,
-  CheckCircle2,
 } from 'lucide-react';
 
 /**
@@ -105,21 +107,8 @@ export default function TicketDetailModal({
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
 
-  // Toast feedback
-  const [toast, setToast] = useState({ type: '', message: '' });
-  const toastTimerRef = useRef(null);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
-
-  const showToast = useCallback((type, message) => {
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    setToast({ type, message });
-    toastTimerRef.current = setTimeout(() => setToast({ type: '', message: '' }), 4000);
-  }, []);
+  const { showToast } = useToast();
+  const commentBoxRef = useRef(null);
 
   // Fetch comments for this ticket on mount
   useEffect(() => {
@@ -172,7 +161,7 @@ export default function TicketDetailModal({
   const threads = buildThreads(comments);
 
   const handleTicketSaved = (updatedTicket) => {
-    showToast('success', 'Ticket updated successfully');
+    showToast('Ticket updated successfully', 'success');
     if (onTicketUpdated) onTicketUpdated(updatedTicket);
   };
 
@@ -184,7 +173,7 @@ export default function TicketDetailModal({
       if (onTicketDeleted) onTicketDeleted(ticket._id);
       onClose();
     } catch (err) {
-      showToast('error', err.message || 'You do not have permission to delete this ticket.');
+      showToast(err.message || 'You do not have permission to delete this ticket.', 'error');
       setIsDeleteConfirmOpen(false);
     } finally {
       setIsDeletingTicket(false);
@@ -212,10 +201,10 @@ export default function TicketDetailModal({
       if (data.comment) {
         setComments((prev) => [...prev, data.comment]);
         setNewText('');
-        showToast('success', 'Comment posted');
+        showToast('Comment posted', 'success');
       }
     } catch (err) {
-      showToast('error', err.message || 'Failed to post comment');
+      showToast(err.message || 'Failed to post comment', 'error');
     } finally {
       setIsPosting(false);
     }
@@ -242,10 +231,10 @@ export default function TicketDetailModal({
         setComments((prev) => [...prev, data.comment]);
         setReplyText('');
         setReplyingToId(null);
-        showToast('success', 'Reply posted');
+        showToast('Reply posted', 'success');
       }
     } catch (err) {
-      showToast('error', err.message || 'Failed to post reply');
+      showToast(err.message || 'Failed to post reply', 'error');
     } finally {
       setIsPostingReply(false);
     }
@@ -261,9 +250,9 @@ export default function TicketDetailModal({
       const removedSet = new Set(data.deletedIds || [commentId]);
       setComments((prev) => prev.filter((c) => !removedSet.has(c._id)));
       setConfirmDeleteId(null);
-      showToast('success', 'Comment deleted');
+      showToast('Comment deleted', 'success');
     } catch (err) {
-      showToast('error', err.message || 'Failed to delete comment');
+      showToast(err.message || 'Failed to delete comment', 'error');
     } finally {
       setDeletingId(null);
     }
@@ -426,25 +415,6 @@ export default function TicketDetailModal({
       aria-modal="true"
       aria-labelledby="ticket-detail-title"
     >
-      {/* Floating Toast inside Modal */}
-      {toast.message && (
-        <div
-          role="status"
-          className={`fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 sm:max-w-sm z-60 flex items-center gap-2 px-4 py-3 rounded-xl shadow-lg text-xs font-semibold border ${
-            toast.type === 'error'
-              ? 'bg-rose-600 text-white border-rose-700'
-              : 'bg-jira-navy text-white border-jira-navy/80'
-          }`}
-        >
-          {toast.type === 'error' ? (
-            <AlertCircle size={16} className="text-rose-200 shrink-0" />
-          ) : (
-            <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-          )}
-          <span className="break-words min-w-0">{toast.message}</span>
-        </div>
-      )}
-
       <div className="bg-white rounded-xl shadow-2xl border border-jira-border w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden min-w-0">
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-4 border-b border-jira-border bg-gray-50/70 shrink-0">
@@ -577,11 +547,13 @@ export default function TicketDetailModal({
             {/* New Comment Input Box */}
             <form onSubmit={handlePostComment} className="space-y-2">
               <textarea
+                ref={commentBoxRef}
                 rows={3}
                 maxLength={1000}
                 value={newText}
                 onChange={(e) => setNewText(e.target.value)}
                 placeholder="Add a comment to collaborate with your team..."
+                aria-label="New comment"
                 className="w-full px-3.5 py-2.5 text-xs sm:text-sm bg-gray-50 border border-jira-border rounded-xl focus:outline-none focus:ring-2 focus:ring-jira-blue focus:bg-white transition"
               />
               <div className="flex items-center justify-between gap-2">
@@ -610,42 +582,33 @@ export default function TicketDetailModal({
 
             {/* Comments Error */}
             {fetchError && (
-              <div className="flex items-center justify-between p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl text-xs">
-                <div className="flex items-center gap-2 min-w-0">
-                  <AlertCircle size={15} className="shrink-0" />
-                  <span className="truncate">{fetchError}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRetryFetch}
-                  className="font-semibold underline shrink-0 ml-2"
-                >
-                  Retry
-                </button>
-              </div>
+              <ErrorState
+                compact
+                message={fetchError}
+                onRetry={handleRetryFetch}
+                retrying={loading}
+              />
             )}
 
             {/* Comments Thread List */}
             {loading ? (
-              <div className="space-y-3">
-                {[1, 2].map((n) => (
-                  <div
-                    key={n}
-                    className="animate-pulse p-3.5 rounded-xl border border-jira-border bg-gray-50 space-y-2"
+              <LoadingSkeleton variant="comments" message="Loading comments..." />
+            ) : !fetchError && threads.length === 0 ? (
+              <EmptyState
+                dashed
+                icon={MessageSquare}
+                title="No comments yet"
+                description="Start the conversation by posting the first comment above."
+                action={
+                  <button
+                    type="button"
+                    onClick={() => commentBoxRef.current?.focus()}
+                    className="px-3.5 py-1.5 bg-blue-50 text-jira-blue text-xs font-semibold rounded-lg hover:bg-blue-100 transition"
                   >
-                    <div className="h-3 bg-gray-200 rounded w-1/3" />
-                    <div className="h-3 bg-gray-200 rounded w-3/4" />
-                  </div>
-                ))}
-              </div>
-            ) : threads.length === 0 ? (
-              <div className="text-center py-6 px-4 rounded-xl bg-gray-50 border border-dashed border-jira-border">
-                <MessageSquare size={24} className="mx-auto text-jira-subtle opacity-40 mb-1.5" />
-                <p className="text-xs font-semibold text-jira-navy">No comments yet</p>
-                <p className="text-[11px] text-jira-subtle mt-0.5">
-                  Start the conversation by posting the first comment above.
-                </p>
-              </div>
+                    Write a comment
+                  </button>
+                }
+              />
             ) : (
               <div className="space-y-3">
                 {threads.map((thread) => (

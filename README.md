@@ -107,7 +107,8 @@ bug-tracker/
 | **Kanban Drag-and-Drop Board** | ![Kanban Board](./screenshots/kanban-board.png) |
 | **Ticket Details & Threaded Comments** | ![Ticket Details](./screenshots/ticket-details.png) |
 | **Projects Directory** | ![Projects](./screenshots/projects.png) |
-
+| **Search & Filters** | ![Filters](./screenshots/filters.png) |
+| **Mobile View** | ![Mobile](./screenshots/mobile.png) |
 ---
 
 ## Local Setup Instructions

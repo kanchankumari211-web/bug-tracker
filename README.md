@@ -110,13 +110,15 @@ bug-tracker/
 | **Projects Directory** | ![Projects](./screenshots/projects.png) |
 | **Search & Filters** | ![Filters](./screenshots/filters.png) |
 | **Mobile View** | ![Mobile](./screenshots/mobile.png) |
+
+
 ---
 
 ## Local Setup Instructions
 
-### Prerequisites![Uploading dashboard.png.png…]()
-
+### Prerequisites
 - **Node.js** v18 or higher
+
 - **npm** v9 or higher
 - **MongoDB Atlas** cluster (or a local MongoDB instance)
 

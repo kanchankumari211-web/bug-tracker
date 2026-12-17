@@ -103,17 +103,17 @@ bug-tracker/
 
 | View | Preview |
 |---|---|
-| **Dashboard & Workspace Overview** | ![<img width="1347" height="691" alt="dashboard png" src="https://github.com/user-attachments/assets/829ab78f-6fab-4819-a1d4-00201b5dbd9b" /> |
-| **Kanban Drag-and-Drop Board** | ![Kanban Board](./screen<img width="1348" height="699" alt="kanban-board png" src="https://github.com/user-attachments/assets/45bbeaa4-7526-4ba9-8332-f4b0cc8bf4d4" />
+| **Dashboard & Workspace Overview** | <img width="1347" height="691" alt="dashboard png" src="https://github.com/user-attachments/assets/829ab78f-6fab-4819-a1d4-00201b5dbd9b" /> |
+| **Kanban Drag-and-Drop Board** | <img width="1348" height="699" alt="kanban-board png" src="https://github.com/user-attachments/assets/45bbeaa4-7526-4ba9-8332-f4b0cc8bf4d4" />
 shots/kanban-board.png) |
-| **Ticket Details & Threaded Comments** | !<img width="1352" height="694" alt="filters" src="https://github.com/user-attachments/assets/6e687221-ff47-44b4-b768-57dd37950fea" /> <img width="1335" height="690" alt="thread comments png " src="https://github.com/user-attachments/assets/f051b8e5-2f45-4587-ab86-f3c7d121e97f" />
+| **Ticket Details & Threaded Comments** | <img width="1352" height="694" alt="filters" src="https://github.com/user-attachments/assets/6e687221-ff47-44b4-b768-57dd37950fea" /> <img width="1335" height="690" alt="thread comments png " src="https://github.com/user-attachments/assets/f051b8e5-2f45-4587-ab86-f3c7d121e97f" />
 
-| **Projects Directory** | ![Projects]![Uploading project<img width="1357" height="690" alt="projects" src="https://github.com/user-attachments/assets/9624a716-d21b-4b72-beb5-a06a684ac72f" />
+| **Projects Directory** | <img width="1357" height="690" alt="projects" src="https://github.com/user-attachments/assets/9624a716-d21b-4b72-beb5-a06a684ac72f" />
 s.png…]()
 (./screenshots/projects.png) |
-| **Search & Filters** | ![Filters](.<img width="1352" height="694" alt="filters" src="https://github.com/user-attachments/assets/140a168b-678f-4115-8616-ea8a2d0ebcf5" />
+| **Search & Filters** | <img width="1352" height="694" alt="filters" src="https://github.com/user-attachments/assets/140a168b-678f-4115-8616-ea8a2d0ebcf5" />
 /screenshots/filters.png) |
-| **Mobile View** | ![Mobile](./scre<img width="768" height="694" alt="mobile" src="https://github.com/user-attachments/assets/31838c19-e74f-4c10-9ce5-aae2613c82c8" />
+| **Mobile View** | <img width="768" height="694" alt="mobile" src="https://github.com/user-attachments/assets/31838c19-e74f-4c10-9ce5-aae2613c82c8" />
 enshots/mobile.png) |
 
 
